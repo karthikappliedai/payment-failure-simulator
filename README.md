@@ -1,12 +1,12 @@
 # Payment: try to lose the ₹500
 
-[![CI](https://github.com/karthikappliedai/payment/actions/workflows/ci.yml/badge.svg)](https://github.com/karthikappliedai/payment/actions/workflows/ci.yml)
+[![CI](https://github.com/karthikappliedai/payment-failure-simulator/actions/workflows/ci.yml/badge.svg)](https://github.com/karthikappliedai/payment-failure-simulator/actions/workflows/ci.yml)
 
 Alice sends Bob ₹500. The money leaves her bank, and then a server dies. Where is it?
 
 This repository answers that twice: with a **payment system in Python** that keeps the money right while its servers are being killed, and with a **simulator in the browser** where you can break 21 versions of the same payment yourself.
 
-**[Play with the live simulator](https://karthikappliedai.github.io/payment/)**
+**[Play with the live simulator](https://karthikappliedai.github.io/payment-failure-simulator/)**
 
 **Built with:** Python, FastAPI, PostgreSQL, asyncio, httpx, Docker Compose, pytest, Hypothesis, GitHub Actions, JavaScript
 
@@ -78,7 +78,7 @@ There is no login, no TLS between services and no reversal of a completed paymen
 
 ## The simulator
 
-The [live page](https://karthikappliedai.github.io/payment/) runs one payment and lets you lose, repeat or delay any message and crash any server. The payment is written 21 ways: 13 built around a common mistake, 2 that hold up, and 6 written by AI models. To run it locally, open `index.html`.
+The [live page](https://karthikappliedai.github.io/payment-failure-simulator/) runs one payment and lets you lose, repeat or delay any message and crash any server. The payment is written 21 ways: 13 built around a common mistake, 2 that hold up, and 6 written by AI models. To run it locally, open `index.html`.
 
 ### What it found
 
