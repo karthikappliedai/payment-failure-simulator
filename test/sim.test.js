@@ -7,7 +7,7 @@ import { AI_DESIGNS } from '../ai/designs.js';
 const ALL = [...DESIGNS, ...AI_DESIGNS];
 const by = (id) => ALL.find((d) => d.id === id);
 
-test('with no faults, every design pays Bob once and says so', () => {
+test('with no faults, every design pays the merchant once and says so', () => {
   for (const d of ALL) {
     const r = simulate(d);
     assert.deepEqual([d.id, r.verdict, r.answer, r.a, r.b, r.errors.length], [d.id, 'safe', 'PAID', 4500, 5500, 0]);
@@ -15,7 +15,7 @@ test('with no faults, every design pays Bob once and says so', () => {
 });
 
 test('with a closed account or too little money, sound designs move nothing and say it failed', () => {
-  const wrong = { closed: { earlyyes: 'lied' }, poor: { bobfirst: 'created' } };
+  const wrong = { closed: { earlyyes: 'lied' }, poor: { merchantfirst: 'created' } };
   for (const scene of ['closed', 'poor']) for (const d of ALL) {
     const r = simulate(d, { scene }), expected = wrong[scene][d.id] || 'safe';
     assert.equal(r.verdict, expected, `${d.id} ${scene}`);

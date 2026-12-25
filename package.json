@@ -1,5 +1,5 @@
 {
-  "name": "missing-rupee",
+  "name": "payment-failure-simulator",
   "version": "0.1.0",
   "private": true,
   "type": "module",

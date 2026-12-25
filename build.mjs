@@ -9,7 +9,7 @@ writeFileSync(new URL('index.html', import.meta.url), html);
 
 // The README table is generated too, so it cannot drift from the results.
 const { DESIGNS } = await import('./src/designs.js'), { RESULTS } = await import('./results.js');
-const enough = (r) => (r.link.includes('case=poor') ? '0: Alice being short of money is enough' : '0: a closed account is enough');
+const enough = (r) => (r.link.includes('case=poor') ? '0: the customer being short of money is enough' : '0: a closed account is enough');
 const table = DESIGNS.map((d) => {
   const r = RESULTS[d.id], fewest = r.fewest === null ? 'Not broken' : r.fewest === 0 ? enough(r) : r.fewest;
   return `| ${d.name} | ${d.flaw || 'None found'} | ${fewest} | ${r.one.broken} of ${r.one.tried} |`;

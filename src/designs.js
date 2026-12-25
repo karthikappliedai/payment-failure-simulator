@@ -91,7 +91,7 @@ const holdBank = {
         return { ok: true };
       }
       if (hold.taken) return { ok: true };
-      if (ctx.now > hold.until) return { ok: false }; // the hold ran out: Alice keeps the money
+      if (ctx.now > hold.until) return { ok: false }; // the hold ran out: the customer keeps the money
       t.put('balance', t.get('balance') - msg.amount);
       t.put('hold:' + msg.key, { until: hold.until, taken: true });
       return { ok: true };
@@ -126,7 +126,7 @@ const hopeful = {
     if (!debit || !debit.ok) return { status: 'FAILED' };
     const credit = yield ctx.call('bankB', { type: 'credit', amount });
     if (credit && credit.ok) return { status: 'PAID' };
-    if (credit) yield ctx.call('bankA', { type: 'credit', amount }); // Bob's bank refused: refund
+    if (credit) yield ctx.call('bankA', { type: 'credit', amount }); // the merchant's bank refused: refund
     return { status: 'FAILED' };
   },
 };
@@ -265,7 +265,7 @@ const holdFirst = {
   },
 };
 
-const bobFirst = {
+const merchantFirst = {
   *onMessage(ctx, { id, amount }) {
     const credit = yield* askUntilAnswered(ctx, 'bankB', { type: 'credit', amount, key: id + ':credit' });
     if (!credit.ok) return { status: 'FAILED' };
@@ -325,18 +325,18 @@ const cancelThenRefund = {
 export const DESIGNS = [
   { id: 'hopeful', name: 'Hope for the best', idea: 'Take the money, send the money, reply.', flaw: 'Has no plan for a missing answer, and the bank cannot spot a repeat.', app: hopeful, bank: simpleBank, parts: [], bankParts: [] },
   { id: 'stubborn', name: 'Retry until it works', idea: 'No answer? Ask again.', flaw: 'The bank cannot tell a retry from a new payment.', app: stubborn, bank: simpleBank, parts: [askUntilAnswered], bankParts: [] },
-  { id: 'earlyyes', name: 'Say yes early', idea: 'Tell Alice “paid” as soon as her money is taken, and finish later.', flaw: 'Bob’s bank can still refuse, and Alice has already been told it worked.', app: earlyYesApp, bank: carefulBank, parts: [earlyYes.onMessage, finish, askUntilAnswered], bankParts: [] },
-  { id: 'bobfirst', name: 'Pay Bob first', idea: 'Give Bob the money, then collect it from Alice.', flaw: 'Alice may not have the money, and by then Bob has been paid.', app: bobFirst, bank: carefulBank, parts: [askUntilAnswered], bankParts: [] },
+  { id: 'earlyyes', name: 'Say yes early', idea: 'Tell the customer “paid” as soon as the money is taken, and finish later.', flaw: 'The merchant’s bank can still refuse, and the customer has already been told it worked.', app: earlyYesApp, bank: carefulBank, parts: [earlyYes.onMessage, finish, askUntilAnswered], bankParts: [] },
+  { id: 'merchantfirst', name: 'Pay the merchant first', idea: 'Give the merchant the money, then collect it from the customer.', flaw: 'The customer may not have the money, and by then the merchant has been paid.', app: merchantFirst, bank: carefulBank, parts: [askUntilAnswered], bankParts: [] },
   { id: 'freshkeys', name: 'New key on every retry', idea: 'Each request carries a key so the bank can spot repeats.', flaw: 'Every retry gets a new key, so the bank treats it as a new payment.', app: freshKeys, bank: carefulBank, parts: [askWithNewKeys], bankParts: [] },
   { id: 'cachekeys', name: 'Keys kept in a cache', idea: 'The bank remembers keys in fast memory.', flaw: 'The key is noted after the money moves, and a restart forgets every key.', app: sameKeys, bank: cacheBank, parts: [askUntilAnswered], bankParts: [] },
   { id: 'twostep', name: 'Move money, then note the key', idea: 'The key stays the same and the bank writes it down.', flaw: 'The money and the note are saved separately.', app: sameKeys, bank: twoStepBank, parts: [askUntilAnswered], bankParts: [] },
   { id: 'expiring', name: 'Keys that expire', idea: 'The bank cleans up keys after one second.', flaw: 'A copy that turns up after that second looks like a new payment.', app: sameKeys, bank: forgetfulBank, parts: [askUntilAnswered], bankParts: [] },
-  { id: 'hold', name: 'Hold that expires', idea: 'Block Alice’s ₹500, pay Bob, then collect it.', flaw: 'The hold lasts half a second. Collect too late and Bob is paid with nobody’s money.', app: holdFirst, bank: holdBank, parts: [askUntilAnswered], bankParts: [carefulBank.onMessage] },
-  { id: 'refund', name: 'Refund on timeout', idea: 'If Bob’s bank goes quiet, give Alice her money back.', flaw: 'Silence is not a no. Bob may already have the money.', app: quickRefund, bank: carefulBank, parts: [askUntilAnswered], bankParts: [] },
-  { id: 'checkrefund', name: 'Check, then refund', idea: 'If Bob’s bank goes quiet, ask whether the money arrived before refunding.', flaw: '“Not here” can mean “not here yet”.', app: checkThenRefund, bank: statusBank, parts: [askUntilAnswered], bankParts: [carefulBank.onMessage] },
-  { id: 'samekeys', name: 'Same key, no notes', idea: 'Steady keys, a careful bank, and patience.', flaw: 'Only Alice’s phone remembers the payment. If the app crashes and the phone is off, it is forgotten halfway.', app: sameKeys, bank: carefulBank, parts: [askUntilAnswered], bankParts: [] },
-  { id: 'noteafter', name: 'Write it down afterwards', idea: 'Save the payment once Alice’s money has been taken, and resume after a crash.', flaw: 'If the app crashes just before the note and Alice’s phone is off, the money is stuck in between.', app: noteAfter, bank: carefulBank, parts: [finish, askUntilAnswered], bankParts: [] },
-  { id: 'cancel', name: 'Cancel, then refund', idea: 'If Bob’s bank goes quiet, make it refuse the payment for good, then refund.', flaw: null, app: cancelThenRefund, bank: cancelBank, parts: [finishOrCancel, askUntilAnswered], bankParts: [carefulBank.onMessage] },
+  { id: 'hold', name: 'Hold that expires', idea: 'Block the customer’s ₹500, pay the merchant, then collect it.', flaw: 'The hold lasts half a second. Collect too late and the merchant is paid with nobody’s money.', app: holdFirst, bank: holdBank, parts: [askUntilAnswered], bankParts: [carefulBank.onMessage] },
+  { id: 'refund', name: 'Refund on timeout', idea: 'If the merchant’s bank goes quiet, give the customer the money back.', flaw: 'Silence is not a no. The merchant may already have the money.', app: quickRefund, bank: carefulBank, parts: [askUntilAnswered], bankParts: [] },
+  { id: 'checkrefund', name: 'Check, then refund', idea: 'If the merchant’s bank goes quiet, ask whether the money arrived before refunding.', flaw: '“Not here” can mean “not here yet”.', app: checkThenRefund, bank: statusBank, parts: [askUntilAnswered], bankParts: [carefulBank.onMessage] },
+  { id: 'samekeys', name: 'Same key, no notes', idea: 'Steady keys, a careful bank, and patience.', flaw: 'Only the customer’s phone remembers the payment. If the app crashes and the phone is off, it is forgotten halfway.', app: sameKeys, bank: carefulBank, parts: [askUntilAnswered], bankParts: [] },
+  { id: 'noteafter', name: 'Write it down afterwards', idea: 'Save the payment once the customer’s money has been taken, and resume after a crash.', flaw: 'If the app crashes just before the note and the customer’s phone is off, the money is stuck in between.', app: noteAfter, bank: carefulBank, parts: [finish, askUntilAnswered], bankParts: [] },
+  { id: 'cancel', name: 'Cancel, then refund', idea: 'If the merchant’s bank goes quiet, make it refuse the payment for good, then refund.', flaw: null, app: cancelThenRefund, bank: cancelBank, parts: [finishOrCancel, askUntilAnswered], bankParts: [carefulBank.onMessage] },
   { id: 'journal', name: 'Write it down first', idea: 'Save each step before taking it, and finish the job after a crash.', flaw: null, app: journal, bank: carefulBank, parts: [finish, askUntilAnswered], bankParts: [] },
 ];
 

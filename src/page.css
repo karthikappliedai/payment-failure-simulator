@@ -42,7 +42,7 @@ a { color: inherit; font-weight: 600; }
 .sum dt { font-size: .85rem; color: var(--soft); line-height: 1.2; }
 .sum dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; min-width: 4.2ch; }
 
-.board { display: grid; grid-template-columns: 118px minmax(0, 1fr); margin-top: 14px; }
+.board { display: grid; grid-template-columns: 140px minmax(0, 1fr); margin-top: 14px; }
 .lanes { position: relative; height: 396px; }
 .lanes div { position: absolute; left: 0; right: 8px; transform: translateY(-14px); line-height: 1.15; }
 .lanes b { display: block; font-weight: 600; font-stretch: 90%; }

@@ -140,7 +140,7 @@ function seek(t, follow) {
   $('head').setAttribute('d', done ? '' : `M${x} 8V352`);
   $('future').setAttribute('x', x); $('future').setAttribute('width', done ? 0 : Math.max(0, map.width - x));
   $('total').textContent = rupees(sum);
-  $('alice').textContent = rupees(now.a); $('bob').textContent = rupees(now.b);
+  $('customer').textContent = rupees(now.a); $('merchant').textContent = rupees(now.b);
   const said = run.answeredAt !== null && run.answeredAt <= head, off = run.outages.some((o) => o.node === 'phone' && o.from <= head);
   $('says').textContent = said ? (run.answer === 'PAID' ? 'Paid' : 'Failed') : off ? 'Off' : 'Waiting';
   const settled = done && sum !== TOTAL;

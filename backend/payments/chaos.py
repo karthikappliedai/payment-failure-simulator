@@ -95,8 +95,10 @@ def open_accounts(dsn: str, kind: str) -> None:
     with psycopg.connect(dsn) as db:
         for i in range(PEOPLE):
             awkward = i == 0
-            balance = 100_00 if awkward and kind == "alice" else OPENING
-            db.execute("INSERT INTO accounts VALUES (%s, %s, %s)", (f"{kind}-{i}", balance, awkward and kind == "bob"))
+            balance = 100_00 if awkward and kind == "customer" else OPENING
+            db.execute(
+                "INSERT INTO accounts VALUES (%s, %s, %s)", (f"{kind}-{i}", balance, awkward and kind == "merchant")
+            )
 
 
 async def customer(client: httpx.AsyncClient, url: str, body: dict, rng: random.Random) -> str | None:
@@ -155,8 +157,8 @@ async def run(admin: str, design: str, payments: int, seed: int) -> dict:
             s.start()
         async with httpx.AsyncClient(limits=httpx.Limits(max_connections=200), timeout=30) as client:
             await asyncio.gather(*(s.ready(client) for s in services))
-            open_accounts(dsns["payer"], "alice")
-            open_accounts(dsns["payee"], "bob")
+            open_accounts(dsns["payer"], "customer")
+            open_accounts(dsns["payee"], "merchant")
 
             told: dict[str, str | None] = {}
             room = asyncio.Semaphore(25)
@@ -164,8 +166,8 @@ async def run(admin: str, design: str, payments: int, seed: int) -> dict:
             async def one(i: int) -> None:
                 body = {
                     "id": f"p{i}",
-                    "payer": f"alice-{rng.randrange(PEOPLE)}",
-                    "payee": f"bob-{rng.randrange(PEOPLE)}",
+                    "payer": f"customer-{rng.randrange(PEOPLE)}",
+                    "payee": f"merchant-{rng.randrange(PEOPLE)}",
                     "amount": AMOUNT,
                 }
                 async with room:

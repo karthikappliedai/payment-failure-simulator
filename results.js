@@ -77,7 +77,7 @@ export const RESULTS = {
   "verdict": "lied",
   "link": "#d=earlyyes&case=closed"
  },
- "bobfirst": {
+ "merchantfirst": {
   "storms": 200000,
   "stormsBroken": 39741,
   "first5000": 1026,
@@ -97,7 +97,7 @@ export const RESULTS = {
   },
   "fewest": 0,
   "verdict": "created",
-  "link": "#d=bobfirst&case=poor"
+  "link": "#d=merchantfirst&case=poor"
  },
  "freshkeys": {
   "storms": 200000,

@@ -22,13 +22,13 @@ services:
     <<: *bank
     environment:
       DATABASE_URL: postgresql://postgres:local-only@db/payer
-      DEMO_ACCOUNTS: alice=10000000 poor=10000
+      DEMO_ACCOUNTS: customer=10000000 poor=10000
 
   payee-bank:
     <<: *bank
     environment:
       DATABASE_URL: postgresql://postgres:local-only@db/payee
-      DEMO_ACCOUNTS: bob=10000000
+      DEMO_ACCOUNTS: merchant=10000000
 
   payments:
     build: ./backend

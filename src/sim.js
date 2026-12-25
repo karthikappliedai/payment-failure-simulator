@@ -11,10 +11,10 @@ export const RULES = {
   horizon: 20000, // ms after which the run is stopped, plus any delay the faults add
   gap: 2, // ms between saving something and doing the next thing; a crash can land here
   start: 5000, // opening balance at each bank
-  little: 100, // Alice's opening balance when she cannot afford the payment
+  little: 100, // the customer's opening balance when they cannot afford the payment
   amount: 500,
 };
-export const SCENES = ['normal', 'closed', 'poor']; // all in order; Bob's account closed; Alice short of money
+export const SCENES = ['normal', 'closed', 'poor']; // all in order; the merchant's account closed; the customer short of money
 export const SERVERS = ['app', 'bankA', 'bankB'];
 const FINAL = new Set(['PAID', 'FAILED']);
 
@@ -224,7 +224,7 @@ export function simulate(design, { faults = [], scene = 'normal' } = {}) {
 }
 
 // The judge is arithmetic. A payment must move exactly 0 or 500, both sides must agree,
-// nobody may be overdrawn, and Alice must be told what really happened.
+// nobody may be overdrawn, and the customer must be told what really happened.
 export function judge({ a, b, startA = RULES.start, scene = 'normal', answer, phoneOff }) {
   if (!Number.isInteger(a) || !Number.isInteger(b)) return 'corrupt';
   const left = startA - a, arrived = b - RULES.start;

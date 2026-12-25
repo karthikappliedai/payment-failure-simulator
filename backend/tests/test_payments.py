@@ -33,14 +33,14 @@ class World:
         self.net = {role: Network(bank) for role, bank in self.banks.items()}
         self.design = design
         with psycopg.connect(self.dsns["payer"]) as a, psycopg.connect(self.dsns["payee"]) as b:
-            a.execute("INSERT INTO accounts VALUES ('alice', 5000, false), ('poor', 100, false)")
-            b.execute("INSERT INTO accounts VALUES ('bob', 5000, false), ('gone', 5000, true)")
+            a.execute("INSERT INTO accounts VALUES ('customer', 5000, false), ('poor', 100, false)")
+            b.execute("INSERT INTO accounts VALUES ('merchant', 5000, false), ('gone', 5000, true)")
 
     def app(self):
         clients = [httpx.AsyncClient(transport=self.net[r], base_url="http://bank") for r in ("payer", "payee")]
         return TestClient(create_app(self.dsns["app"], *clients, design=self.design))
 
-    def balances(self, payer="alice", payee="bob"):
+    def balances(self, payer="customer", payee="merchant"):
         found = []
         for role, account in (("payer", payer), ("payee", payee)):
             with psycopg.connect(self.dsns[role]) as db:
@@ -56,7 +56,7 @@ def world(new_database, request):
         bank.state.pool.close()
 
 
-def pay(app, payer="alice", payee="bob", amount=500, id="p1"):
+def pay(app, payer="customer", payee="merchant", amount=500, id="p1"):
     return app.post("/payments", json={"id": id, "payer": payer, "payee": payee, "amount": amount})
 
 
@@ -103,9 +103,11 @@ def test_a_restart_finishes_what_a_crash_left_behind(world, state, debited):
         pass  # creates the tables
     if debited:
         with TestClient(world.banks["payer"]) as bank:
-            bank.post("/debit", json={"payment": "p1", "account": "alice", "amount": 500, "key": "p1:debit"})
+            bank.post("/debit", json={"payment": "p1", "account": "customer", "amount": 500, "key": "p1:debit"})
     with psycopg.connect(world.dsns["app"]) as db:
-        db.execute("INSERT INTO payments VALUES ('p1', 'alice', 'bob', 500, %s, now() - interval '1 minute')", (state,))
+        db.execute(
+            "INSERT INTO payments VALUES ('p1', 'customer', 'merchant', 500, %s, now() - interval '1 minute')", (state,)
+        )
     with world.app() as app:
         for _ in range(50):
             if app.get("/payments/p1").json()["status"] == "PAID":

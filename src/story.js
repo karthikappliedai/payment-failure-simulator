@@ -1,7 +1,8 @@
 import { RULES, MONEY_WRONG } from './sim.js';
 
 export const rupees = (n) => (Number.isFinite(n) ? '₹' + n.toLocaleString('en-IN') : '₹?');
-export const PLACES = { phone: 'Alice’s phone', app: 'Payment app', bankA: 'Alice’s bank', bankB: 'Bob’s bank' };
+export const PLACES = { phone: 'Customer’s phone', app: 'Payment app', bankA: 'Customer’s bank', bankB: 'Merchant’s bank' };
+const place = (n) => 'The ' + PLACES[n][0].toLowerCase() + PLACES[n].slice(1);
 
 export function messageName({ body, to, reply }) {
   const b = body && typeof body === 'object' ? body : {};
@@ -19,8 +20,8 @@ export function messageName({ body, to, reply }) {
 }
 
 export function faultName(f, run) {
-  if (f.type === 'crash') return f.node === 'phone' ? `Alice’s phone goes off at ${f.at} ms` : `${PLACES[f.node]} crashes at ${f.at} ms`;
-  const msg = run.messages[f.m - 1], what = msg ? `“${messageName(msg)}” to ${PLACES[msg.to]}` : `Message ${f.m} (not sent in this run)`;
+  if (f.type === 'crash') return f.node === 'phone' ? `The customer’s phone goes off at ${f.at} ms` : `${place(f.node)} crashes at ${f.at} ms`;
+  const msg = run.messages[f.m - 1], what = msg ? `“${messageName(msg)}” to ${place(msg.to).toLowerCase()}` : `Message ${f.m} (not sent in this run)`;
   if (f.type === 'drop') return `${what} is lost`;
   if (f.type === 'dup') return `${what} arrives again ${f.d} ms later`;
   return `${what} is ${f.d} ms late`;
@@ -28,20 +29,20 @@ export function faultName(f, run) {
 
 export function verdictText(run) {
   const left = run.startA - run.a, arrived = run.b - RULES.start, gap = rupees(Math.abs(left - arrived));
-  const paid = left === 0 ? 'Alice paid nothing' : left < 0 ? `Alice gained ${rupees(-left)}` : `Alice paid ${rupees(left)}`;
-  const got = arrived === 0 ? 'Bob received nothing' : `Bob received ${rupees(arrived)}`;
+  const paid = left === 0 ? 'The customer paid nothing' : left < 0 ? `The customer gained ${rupees(-left)}` : `The customer paid ${rupees(left)}`;
+  const got = arrived === 0 ? 'The merchant received nothing' : `The merchant received ${rupees(arrived)}`;
   switch (run.verdict) {
     case 'lost': return [`${gap} is gone.`, `${paid}. ${got}.`];
     case 'created': return [`${gap} came from nowhere.`, `${paid}. ${got}.`];
-    case 'repeated': return left < 0 ? ['Money moved the wrong way.', `${paid}.`] : [`Alice was charged ${rupees(left)} for a ₹500 payment.`, 'The books balance, so a totals check would miss this.'];
-    case 'overdrawn': return ['Alice’s account is overdrawn.', `She had ${rupees(run.startA)} and the bank took ${rupees(left)}.`];
+    case 'repeated': return left < 0 ? ['Money moved the wrong way.', `${paid}.`] : [`The customer was charged ${rupees(left)} for a ₹500 payment.`, 'The books balance, so a totals check would miss this.'];
+    case 'overdrawn': return ['The customer’s account is overdrawn.', `It had ${rupees(run.startA)} and the bank took ${rupees(left)}.`];
     case 'forced': return ['Money landed in a closed account.', `${paid}. ${got}.`];
     case 'corrupt': return ['A balance is no longer a number.', 'The bank’s record is damaged.'];
-    case 'lied': return ['Alice was told the wrong thing.', left ? 'The app said it failed, but the money moved.' : 'The app said it was paid, but nothing moved.'];
-    case 'silent': return ['Alice never got an answer.', left ? 'The money moved, but the app never said so.' : 'Nothing moved, and the app never said so.'];
+    case 'lied': return ['The customer was told the wrong thing.', left ? 'The app said it failed, but the money moved.' : 'The app said it was paid, but nothing moved.'];
+    case 'silent': return ['The customer never got an answer.', left ? 'The money moved, but the app never said so.' : 'Nothing moved, and the app never said so.'];
     default:
       if (run.answer === null) return ['Safe.', left ? 'The phone is off, but the ₹500 still arrived once.' : 'The phone is off and no money moved.'];
-      return ['Safe.', left ? '₹500 moved once, and Alice was told it was paid.' : 'Nothing moved, and Alice was told it failed.'];
+      return ['Safe.', left ? '₹500 moved once, and the customer was told it was paid.' : 'Nothing moved, and the customer was told it failed.'];
   }
 }
 export const isBad = (run) => run.verdict !== 'safe';

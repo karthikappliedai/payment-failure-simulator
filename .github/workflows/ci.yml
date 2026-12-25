@@ -44,10 +44,10 @@ jobs:
         run: |
           for i in 1 2; do
             curl -fsS localhost:8080/payments -H 'content-type: application/json' \
-              -d '{"id":"p1","payer":"alice","payee":"bob","amount":50000}' | tee /dev/stderr | grep -q PAID
+              -d '{"id":"p1","payer":"customer","payee":"merchant","amount":50000}' | tee /dev/stderr | grep -q PAID
           done
-          docker compose exec -T db psql -U postgres -d payer -tAc "SELECT balance FROM accounts WHERE id='alice'" | grep -qx 9950000
-          docker compose exec -T db psql -U postgres -d payee -tAc "SELECT balance FROM accounts WHERE id='bob'" | grep -qx 10050000
+          docker compose exec -T db psql -U postgres -d payer -tAc "SELECT balance FROM accounts WHERE id='customer'" | grep -qx 9950000
+          docker compose exec -T db psql -U postgres -d payee -tAc "SELECT balance FROM accounts WHERE id='merchant'" | grep -qx 10050000
       - run: docker compose run --rm chaos journal --payments 100
       - if: failure()
         run: docker compose logs --tail 80

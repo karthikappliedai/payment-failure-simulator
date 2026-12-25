@@ -90,7 +90,7 @@ def create_bank(dsn: str) -> FastAPI:
 
 def from_env() -> FastAPI:
     api = create_bank(os.environ["DATABASE_URL"])
-    # For demos: DEMO_ACCOUNTS="alice=10000000 poor=10000" opens accounts that do not exist yet.
+    # For demos: DEMO_ACCOUNTS="customer=10000000 poor=10000" opens accounts that do not exist yet.
     for item in os.environ.get("DEMO_ACCOUNTS", "").split():
         name, balance = item.split("=")
         with api.state.pool.connection() as db:
