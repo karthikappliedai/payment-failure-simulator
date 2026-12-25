@@ -1,0 +1,200 @@
+[
+ {
+  "design": "hope",
+  "payments": 400,
+  "seed": 1,
+  "kills": 6,
+  "faults": {
+   "requests": 1421,
+   "lost requests": 91,
+   "lost replies": 79,
+   "repeats": 101,
+   "late": 79
+  },
+  "unfinished": 0,
+  "lost": 134,
+  "created": 17,
+  "charged_twice": 19,
+  "told_wrong": 16,
+  "no_answer": 8,
+  "wrong": 186,
+  "drift_rupees": -69500,
+  "seconds": 13.5
+ },
+ {
+  "design": "refund",
+  "payments": 400,
+  "seed": 1,
+  "kills": 8,
+  "faults": {
+   "requests": 1894,
+   "lost requests": 127,
+   "lost replies": 106,
+   "repeats": 147,
+   "late": 102
+  },
+  "unfinished": 0,
+  "lost": 0,
+  "created": 43,
+  "charged_twice": 0,
+  "told_wrong": 0,
+  "no_answer": 7,
+  "wrong": 43,
+  "drift_rupees": 21500,
+  "seconds": 16.9
+ },
+ {
+  "design": "journal",
+  "payments": 400,
+  "seed": 1,
+  "kills": 7,
+  "faults": {
+   "requests": 1578,
+   "lost requests": 104,
+   "lost replies": 88,
+   "repeats": 116,
+   "late": 83
+  },
+  "unfinished": 0,
+  "lost": 0,
+  "created": 0,
+  "charged_twice": 0,
+  "told_wrong": 0,
+  "no_answer": 2,
+  "wrong": 0,
+  "drift_rupees": 0,
+  "seconds": 14.4
+ },
+ {
+  "design": "hope",
+  "payments": 400,
+  "seed": 2,
+  "kills": 5,
+  "faults": {
+   "requests": 1366,
+   "lost requests": 80,
+   "lost replies": 79,
+   "repeats": 121,
+   "late": 77
+  },
+  "unfinished": 0,
+  "lost": 115,
+  "created": 19,
+  "charged_twice": 30,
+  "told_wrong": 22,
+  "no_answer": 4,
+  "wrong": 186,
+  "drift_rupees": -55000,
+  "seconds": 11.9
+ },
+ {
+  "design": "refund",
+  "payments": 400,
+  "seed": 2,
+  "kills": 7,
+  "faults": {
+   "requests": 1834,
+   "lost requests": 110,
+   "lost replies": 101,
+   "repeats": 160,
+   "late": 101
+  },
+  "unfinished": 0,
+  "lost": 3,
+  "created": 43,
+  "charged_twice": 0,
+  "told_wrong": 0,
+  "no_answer": 11,
+  "wrong": 46,
+  "drift_rupees": 20000,
+  "seconds": 14.6
+ },
+ {
+  "design": "journal",
+  "payments": 400,
+  "seed": 2,
+  "kills": 7,
+  "faults": {
+   "requests": 1565,
+   "lost requests": 92,
+   "lost replies": 89,
+   "repeats": 138,
+   "late": 82
+  },
+  "unfinished": 0,
+  "lost": 0,
+  "created": 0,
+  "charged_twice": 0,
+  "told_wrong": 0,
+  "no_answer": 4,
+  "wrong": 0,
+  "drift_rupees": 0,
+  "seconds": 14.2
+ },
+ {
+  "design": "journal",
+  "payments": 400,
+  "seed": 3,
+  "kills": 7,
+  "faults": {
+   "requests": 1604,
+   "lost requests": 88,
+   "lost replies": 102,
+   "repeats": 135,
+   "late": 93
+  },
+  "unfinished": 0,
+  "lost": 0,
+  "created": 0,
+  "charged_twice": 0,
+  "told_wrong": 0,
+  "no_answer": 4,
+  "wrong": 0,
+  "drift_rupees": 0,
+  "seconds": 13.8
+ },
+ {
+  "design": "journal",
+  "payments": 400,
+  "seed": 4,
+  "kills": 7,
+  "faults": {
+   "requests": 1601,
+   "lost requests": 81,
+   "lost replies": 87,
+   "repeats": 120,
+   "late": 111
+  },
+  "unfinished": 0,
+  "lost": 0,
+  "created": 0,
+  "charged_twice": 0,
+  "told_wrong": 0,
+  "no_answer": 7,
+  "wrong": 0,
+  "drift_rupees": 0,
+  "seconds": 13.7
+ },
+ {
+  "design": "journal",
+  "payments": 400,
+  "seed": 5,
+  "kills": 7,
+  "faults": {
+   "requests": 1592,
+   "lost requests": 104,
+   "lost replies": 116,
+   "repeats": 105,
+   "late": 93
+  },
+  "unfinished": 0,
+  "lost": 0,
+  "created": 0,
+  "charged_twice": 0,
+  "told_wrong": 0,
+  "no_answer": 10,
+  "wrong": 0,
+  "drift_rupees": 0,
+  "seconds": 14.3
+ }
+]

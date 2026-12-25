@@ -1,0 +1,53 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+
+jobs:
+  simulator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm test
+      - name: The built page is up to date
+        run: npm run build && git diff --exit-code
+
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: local-only }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+    env: { DATABASE_URL: "postgresql://postgres:local-only@127.0.0.1:5432/postgres" }
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e '.[dev]'
+      - run: ruff check . && ruff format --check .
+      - run: pytest -q
+      - name: Kill live services and audit the ledgers
+        run: python -m payments.chaos journal --payments 300
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach --wait
+      - name: Pay twice with the same id, and check the money moved once
+        run: |
+          for i in 1 2; do
+            curl -fsS localhost:8080/payments -H 'content-type: application/json' \
+              -d '{"id":"p1","payer":"alice","payee":"bob","amount":50000}' | tee /dev/stderr | grep -q PAID
+          done
+          docker compose exec -T db psql -U postgres -d payer -tAc "SELECT balance FROM accounts WHERE id='alice'" | grep -qx 9950000
+          docker compose exec -T db psql -U postgres -d payee -tAc "SELECT balance FROM accounts WHERE id='bob'" | grep -qx 10050000
+      - run: docker compose run --rm chaos journal --payments 100
+      - if: failure()
+        run: docker compose logs --tail 80

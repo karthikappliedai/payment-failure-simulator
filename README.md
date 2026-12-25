@@ -1,14 +1,86 @@
-# Lose the ₹500
+# Payment: try to lose the ₹500
 
-Alice sends Bob ₹500. The money leaves her bank, and then something breaks. Where is it?
+[![CI](https://github.com/karthikappliedai/payment/actions/workflows/ci.yml/badge.svg)](https://github.com/karthikappliedai/payment/actions/workflows/ci.yml)
 
-This is a small simulator for that question. It runs one payment between two banks, lets you lose, repeat or delay any message and crash any server, and shows whether the money survived. The same payment is written 21 ways: 13 built around a common mistake, 2 that hold up, and 6 written by AI models.
+Alice sends Bob ₹500. The money leaves her bank, and then a server dies. Where is it?
+
+This repository answers that twice: with a **payment system in Python** that keeps the money right while its servers are being killed, and with a **simulator in the browser** where you can break 21 versions of the same payment yourself.
+
+**[Play with the live simulator](https://karthikappliedai.github.io/payment/)**
+
+**Built with:** Python, FastAPI, PostgreSQL, asyncio, httpx, Docker Compose, pytest, Hypothesis, GitHub Actions, JavaScript
 
 ![A repeated "Take ₹500" message charges Alice twice, and ₹500 goes missing](docs/screenshot.png)
 
-**Try it:** open `index.html`. There is nothing to install.
+## The payment system
 
-## What it found
+```mermaid
+flowchart LR
+    C[Customer's phone] -->|POST /payments| P[Payment service]
+    P -->|debit, refund| A[Payer's bank]
+    P -->|credit| B[Payee's bank]
+    P --- PJ[(Journal)]
+    A --- AL[(Ledger)]
+    B --- BL[(Ledger)]
+```
+
+There are three services with three separate PostgreSQL databases, so no single transaction can cover a payment. Four rules keep the money right:
+
+1. **The journal comes first.** Each step is saved before the next one starts ([app.py](backend/payments/app.py)).
+2. **One key per step, forever.** The bank saves the key, the balance and its answer in one transaction, so a repeated request gets the same answer and moves nothing ([bank.py](backend/payments/bank.py)).
+3. **Silence is not a no.** The service keeps asking until it gets a definite answer, and refunds only after a refusal ([designs.py](backend/payments/designs.py)).
+4. **Recovery does not need the customer.** After a crash, a worker finishes every payment the journal shows as incomplete.
+
+### Trying to lose the money for real
+
+[chaos.py](backend/payments/chaos.py) starts the services as separate processes and sends payments through a [network that loses, repeats and delays requests](backend/payments/proxy.py). It kills a random service with `SIGKILL` about once a second, then audits both ledgers with SQL.
+
+One run of 400 payments per design:
+
+| Design | Payments that lost money | Created money | Charged twice | Told the wrong result | Books off by |
+|---|---|---|---|---|---|
+| Hope for the best: no keys, no notes | 134 | 17 | 19 | 16 | ₹69,500 missing |
+| Refund on timeout: silence is treated as a no | 0 | 43 | 0 | 0 | ₹21,500 too much |
+| Write it down first: journal, steady keys, recovery | 0 | 0 | 0 | 0 | ₹0 |
+
+"Write it down first" was run five times: 2,000 payments, 35 kills, and no payment wrong. Real processes are not repeatable to the millisecond, so your counts will differ. The raw results are in [backend/results.json](backend/results.json).
+
+### Run it
+
+With Docker:
+
+```sh
+docker compose up --build            # then open http://localhost:8080/docs
+docker compose run --rm chaos        # try to lose the money
+```
+
+Send a payment, then send it again. The money moves once:
+
+```sh
+curl localhost:8080/payments -H 'content-type: application/json' \
+  -d '{"id":"p1","payer":"alice","payee":"bob","amount":50000}'
+```
+
+Without Docker, using Python 3.11 or later and any PostgreSQL server you can create databases on:
+
+```sh
+cd backend && pip install -e '.[dev]'
+export DATABASE_URL=postgresql://localhost/postgres
+pytest                               # 19 tests
+python -m payments.chaos             # about 20 seconds
+```
+
+The tests cover 20 copies of one request arriving together, debits racing for the same balance, lost replies at every step, and restarts halfway through a payment. A property-based test checks the bank against a simple model.
+
+### What is left out
+
+There is no login, no TLS between services and no reversal of a completed payment. PostgreSQL itself is never killed, so this relies on its own durability. It is a demonstration, not something to run real money through.
+
+## The simulator
+
+The [live page](https://karthikappliedai.github.io/payment/) runs one payment and lets you lose, repeat or delay any message and crash any server. The payment is written 21 ways: 13 built around a common mistake, 2 that hold up, and 6 written by AI models. To run it locally, open `index.html`.
+
+### What it found
 
 Each design was run against every single fault, every pair of faults, and 200,000 random storms of up to six faults. Runs cover three cases: all in order, Bob’s account closed, and Alice short of money.
 
@@ -40,7 +112,7 @@ Three results worth knowing:
 
 Several designs share that last gap as well as their own mistake. "Say yes early" and "Pay Bob first" already fail one case with no fault at all, so their one-fault counts are not comparable with the rest.
 
-## How it works
+### How it works
 
 - **Deterministic.** Time, network, disk and crashes all run on one event queue ([src/sim.js](src/sim.js)). The same faults always give the same run, so every failure is a link you can share.
 - **Designs are ordinary code.** They are generator functions, and `yield` marks each point where time passes and things can go wrong ([src/designs.js](src/designs.js)).
@@ -55,13 +127,13 @@ npm run build     # rebuild index.html
 
 It needs Node 20 or later and has no dependencies.
 
-## The AI-written versions
+### The AI-written versions
 
 On 25 December 2026, Claude Haiku 5.5, Sonnet 5.6 and Opus 5.6 each answered the brief in [ai/SPEC.md](ai/SPEC.md) twice, without seeing the simulator. The raw answers are in [ai/answers.json](ai/answers.json). The brief described retries, restarts and a phone that may never come back. It did not say that messages can be repeated or arrive late.
 
 Five of the six were never broken. The sixth can lose ₹500 when a reply goes missing and the phone is off, because it relies on a background loop that starts only after a restart here. The brief implied that but did not spell it out. If the loop also ran at first boot, this version would pass too. Six answers are far too few to rank models.
 
-## Limits
+### Limits of the simulator
 
 - It models one payment, two banks and a reliable disk. It is not a real payment network and not a proof.
 - "Every fault" means every message lost, repeated (20, 300 or 1,500 ms later) or late (300 or 1,500 ms), every server crashed just before and after each thing it did, and Alice's phone going off for good at the same kind of moments.

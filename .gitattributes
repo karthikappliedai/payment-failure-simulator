@@ -1,0 +1,4 @@
+# Generated files: keep them out of the language bar and collapsed in diffs.
+index.html   linguist-generated=true
+results.js   linguist-generated=true
+ai/answers.json linguist-generated=true

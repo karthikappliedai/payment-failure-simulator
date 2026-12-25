@@ -1,0 +1,50 @@
+# docker compose up --build            start the system, then open http://localhost:8080/docs
+# docker compose run --rm chaos        try to lose the money
+x-bank: &bank
+  build: ./backend
+  command: uvicorn payments.bank:from_env --factory --host 0.0.0.0 --port 8000
+  depends_on: { db: { condition: service_healthy } }
+  restart: unless-stopped
+  healthcheck: &health
+    test: python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"
+    interval: 2s
+    timeout: 3s
+    retries: 30
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_PASSWORD: local-only }
+    volumes: ["./backend/databases.sql:/docker-entrypoint-initdb.d/databases.sql:ro"]
+    healthcheck: { test: "pg_isready -h 127.0.0.1 -U postgres", interval: 2s, timeout: 3s, retries: 30 }
+
+  payer-bank:
+    <<: *bank
+    environment:
+      DATABASE_URL: postgresql://postgres:local-only@db/payer
+      DEMO_ACCOUNTS: alice=10000000 poor=10000
+
+  payee-bank:
+    <<: *bank
+    environment:
+      DATABASE_URL: postgresql://postgres:local-only@db/payee
+      DEMO_ACCOUNTS: bob=10000000
+
+  payments:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql://postgres:local-only@db/app
+      PAYER_BANK_URL: http://payer-bank:8000
+      PAYEE_BANK_URL: http://payee-bank:8000
+      DESIGN: ${DESIGN:-journal}
+    ports: ["127.0.0.1:8080:8000"]
+    depends_on: { payer-bank: { condition: service_healthy }, payee-bank: { condition: service_healthy } }
+    restart: unless-stopped
+    healthcheck: *health
+
+  chaos:
+    build: ./backend
+    profiles: [chaos]
+    entrypoint: python -m payments.chaos
+    environment: { DATABASE_URL: "postgresql://postgres:local-only@db/postgres" }
+    depends_on: { db: { condition: service_healthy } }

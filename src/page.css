@@ -22,6 +22,7 @@ button:hover { background: #fff8; }
 button.main { background: var(--ink); color: var(--paper); font-weight: 600; }
 button.main:hover { background: #372d6b; }
 button:disabled { opacity: .5; cursor: default; }
+a { color: inherit; font-weight: 600; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 
 #designs h3 { margin: 18px 0 6px; font-size: .95rem; font-weight: 600; color: var(--soft); }

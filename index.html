@@ -32,6 +32,7 @@ button:hover { background: #fff8; }
 button.main { background: var(--ink); color: var(--paper); font-weight: 600; }
 button.main:hover { background: #372d6b; }
 button:disabled { opacity: .5; cursor: default; }
+a { color: inherit; font-weight: 600; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 
 #designs h3 { margin: 18px 0 6px; font-size: .95rem; font-weight: 600; color: var(--soft); }
@@ -194,6 +195,8 @@ td.zero { color: #07485f; font-weight: 650; }
       <tbody id="rows"></tbody>
     </table></div>
     <div id="ai-note"></div>
+    <h2>Does it happen on real servers?</h2>
+    <p>Yes. The same repository has the payment built with Python, FastAPI and PostgreSQL, and a chaos test that kills the running services and audits the ledgers. <a href="https://github.com/karthikappliedai/payment">See the code and results on GitHub</a>.</p>
     <h2>What this does not prove</h2>
     <p>“Any” means every message lost, late or repeated at a few fixed delays, every server crashed just before and after each thing it did, and Alice’s phone going off for good at the same kind of moments. It is one ₹500 payment in a model with a reliable disk, not a proof and not a real payment network. Alice, Bob and both banks are made up.</p>
   </section>
