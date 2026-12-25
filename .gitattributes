@@ -2,3 +2,5 @@
 index.html   linguist-generated=true
 results.js   linguist-generated=true
 ai/answers.json linguist-generated=true
+# Test subjects written by AI models, kept unedited; not this project's own code.
+ai/designs.js linguist-vendored=true
