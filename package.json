@@ -1,0 +1,12 @@
+{
+  "name": "missing-rupee",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Crash-test a money transfer between two banks and see which designs lose money.",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "bench": "node bench.mjs",
+    "build": "node build.mjs"
+  }
+}

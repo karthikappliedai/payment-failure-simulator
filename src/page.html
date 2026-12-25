@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lose the ₹500</title>
+<meta name="description" content="Alice sends Bob ₹500. Lose messages, repeat them, crash servers, and see which payment designs lose money.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&display=swap">
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<header>
+  <h1>Alice sends Bob ₹500.<br>Try to lose it.</h1>
+  <p>Click a message to lose it, repeat it or make it late. Click a server’s line to crash it. The payment is replayed exactly, with your fault in it.</p>
+</header>
+<main>
+  <nav aria-label="Payment designs">
+    <h2>How the payment is written</h2>
+    <div id="designs"></div>
+  </nav>
+  <section id="stage" aria-label="The payment">
+    <div class="sum">
+      <p class="total"><span id="total">₹10,000</span> <span id="total-note">in the two banks</span></p>
+      <dl>
+        <div><dt>Alice</dt><dd id="alice"></dd></div>
+        <div><dt>Bob</dt><dd id="bob"></dd></div>
+        <div><dt>Alice’s phone says</dt><dd id="says"></dd></div>
+      </dl>
+    </div>
+    <div class="board">
+      <div class="lanes" id="lanes"></div>
+      <div class="scroll" id="scroll"><svg id="svg" role="group" aria-label="Messages over time"></svg></div>
+    </div>
+    <div class="play">
+      <button id="play" type="button">Play</button>
+      <input id="time" type="range" min="0" value="0" step="1" aria-label="Time in the payment">
+      <output id="clock" for="time"></output>
+    </div>
+    <div id="verdict" class="verdict" role="status"></div>
+    <ul id="faults" class="faults" aria-label="Faults you added"></ul>
+    <div class="actions">
+      <button id="break" type="button" class="main">Break it for me</button>
+      <button id="clear" type="button">Remove all faults</button>
+      <button id="share" type="button">Copy link</button>
+      <label>Case <select id="scene"><option value="normal">Everything is in order</option><option value="closed">Bob’s account is closed</option><option value="poor">Alice has only ₹100</option></select></label>
+    </div>
+  </section>
+  <section id="code" aria-labelledby="code-title">
+    <h2 id="code-title"></h2>
+    <p id="code-idea"></p>
+    <pre tabindex="0"><code id="source"></code></pre>
+  </section>
+  <section id="scores" aria-labelledby="scores-title">
+    <h2 id="scores-title">How each design holds up</h2>
+    <p>Share of runs that ended with wrong money, a wrong answer or no answer. Totals cover three cases: all in order, Bob’s account closed, and Alice short of money. “Say yes early” and “Pay Bob first” already fail one case with no fault, so their shares are high for that reason.</p>
+    <div class="wide"><table>
+      <thead><tr><th scope="col">Design</th><th scope="col">Any one fault</th><th scope="col">Any two faults</th><th scope="col">Random storms, 1 to 6 faults</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div id="ai-note"></div>
+    <h2>What this does not prove</h2>
+    <p>“Any” means every message lost, late or repeated at a few fixed delays, every server crashed just before and after each thing it did, and Alice’s phone going off for good at the same kind of moments. It is one ₹500 payment in a model with a reliable disk, not a proof and not a real payment network. Alice, Bob and both banks are made up.</p>
+  </section>
+</main>
+<div id="menu" class="menu" role="dialog" aria-label="Change this message" hidden></div>
+<script type="module">
+/*JS*/
+</script>
+</body>
+</html>

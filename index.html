@@ -1,0 +1,2535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lose the ₹500</title>
+<meta name="description" content="Alice sends Bob ₹500. Lose messages, repeat them, crash servers, and see which payment designs lose money.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&display=swap">
+<style>
+/* Colours are borrowed from Indian banknotes: ₹100 lavender, ₹50 blue, ₹200 yellow, ₹2,000 magenta. */
+:root {
+  --ground: #cfc7e6; --paper: #f4f1fb; --line: #b3a8d2; --ink: #211a45; --soft: #4c4570;
+  --blue: #086a8d; --yellow: #f7b51e; --magenta: #ad1267;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 400 17px/1.45 "Anek Latin", system-ui, sans-serif; }
+header, main { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+header { padding-top: 40px; padding-bottom: 28px; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 32px; align-items: end; }
+h1 { margin: 0; font-size: clamp(1.9rem, 5.1vw, 4rem); line-height: .98; font-weight: 750; font-stretch: 122%; letter-spacing: -.025em; }
+header p { margin: 0 0 6px; max-width: 42ch; }
+h2 { margin: 0 0 10px; font-size: 1.15rem; line-height: 1.2; font-weight: 700; font-stretch: 108%; }
+main { display: grid; grid-template-columns: 272px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 24px; padding-bottom: 64px; }
+nav { grid-row: 1 / span 2; }
+#code { min-width: 0; align-self: start; }
+#scores { grid-column: 1 / -1; min-width: 0; }
+
+button, input, label { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1.5px solid var(--ink); background: transparent; border-radius: 8px; padding: 7px 14px; min-height: 40px; }
+button:hover { background: #fff8; }
+button.main { background: var(--ink); color: var(--paper); font-weight: 600; }
+button.main:hover { background: #372d6b; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+#designs h3 { margin: 18px 0 6px; font-size: .95rem; font-weight: 600; color: var(--soft); }
+#designs button { display: grid; width: 100%; text-align: left; border: 0; border-radius: 8px; padding: 7px 12px; margin-bottom: 1px; line-height: 1.2; }
+#designs button b { font-weight: 600; }
+#designs button span { font-size: .88rem; font-stretch: 90%; color: var(--soft); }
+#designs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+#designs button[aria-pressed="true"] span { color: #cfc7e6; }
+
+#stage { background: var(--paper); border-radius: 14px; padding: 20px 22px; min-width: 0; }
+.sum { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 10px 28px; }
+.total { margin: 0; line-height: 1; }
+#total { font-size: 2.7rem; font-weight: 750; font-stretch: 112%; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+#total-note { color: var(--soft); margin-left: 6px; }
+.sum.bad #total, .sum.bad #total-note { color: var(--magenta); }
+.sum dl { display: flex; gap: 24px; margin: 0; }
+.sum dt { font-size: .85rem; color: var(--soft); line-height: 1.2; }
+.sum dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; min-width: 4.2ch; }
+
+.board { display: grid; grid-template-columns: 118px minmax(0, 1fr); margin-top: 14px; }
+.lanes { position: relative; height: 396px; }
+.lanes div { position: absolute; left: 0; right: 8px; transform: translateY(-14px); line-height: 1.15; }
+.lanes b { display: block; font-weight: 600; font-stretch: 90%; }
+.lanes button { min-height: 28px; padding: 1px 9px; margin-top: 4px; font-size: .85rem; white-space: nowrap; border-width: 1px; border-color: var(--line); }
+.scroll { overflow-x: auto; overflow-y: hidden; /* a shadow shows on a side that has more to see */
+  background: linear-gradient(90deg, var(--paper) 30%, transparent) 0 0 / 40px 100% local, linear-gradient(-90deg, var(--paper) 30%, transparent) 100% 0 / 40px 100% local,
+    linear-gradient(90deg, #211a4538, transparent) 0 0 / 14px 100% scroll, linear-gradient(-90deg, #211a4538, transparent) 100% 0 / 14px 100% scroll; background-repeat: no-repeat; }
+svg { display: block; font-family: inherit; user-select: none; -webkit-user-select: none; }
+.lane, .write, .down, .off, .tag, .gap, .moving, .wrong, .money, .right, .band { pointer-events: none; }
+.lane { stroke: var(--line); stroke-width: 2; }
+.lane-hit { fill: transparent; cursor: crosshair; }
+.lane-hit:hover { fill: #cfc7e655; }
+.msg { cursor: pointer; outline: none; }
+.msg .hit { stroke: transparent; stroke-width: 18; fill: none; }
+.msg .wire { stroke: var(--ink); stroke-width: 2.2; fill: none; }
+.msg.reply .wire { stroke: var(--soft); stroke-width: 1.7; stroke-dasharray: 5 4; }
+.msg.own { cursor: default; pointer-events: none; }
+.msg text { font-size: 13px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+.msg.reply text { font-weight: 500; fill: var(--soft); }
+.msg.hurt .wire { stroke: var(--magenta); }
+.msg.hurt text { fill: var(--magenta); }
+.msg:hover .wire, .msg:focus-visible .wire, .msg.open .wire { stroke: var(--blue); stroke-width: 4; }
+.x { stroke: var(--magenta); stroke-width: 3; }
+.write { fill: var(--ink); }
+.down { fill: var(--magenta); opacity: .22; }
+.off { fill: var(--paper); opacity: .8; }
+.tag { font-size: 12px; font-weight: 600; fill: var(--blue); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+.tag.bolt { fill: var(--magenta); }
+.gap { font-size: 11px; fill: var(--soft); }
+.ghost { pointer-events: none; }
+.ghost path { fill: var(--yellow); stroke: var(--ink); stroke-width: 1.5; }
+.ghost text { font-size: 12px; font-weight: 600; fill: var(--ink); }
+.future { fill: var(--paper); opacity: .78; pointer-events: none; }
+.head { stroke: var(--blue); stroke-width: 2; pointer-events: none; }
+.right { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 2 4; }
+.moving { fill: var(--yellow); }
+.wrong { fill: var(--magenta); }
+.money { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+.band { font-size: 12px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+
+.play { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.play input { flex: 1; min-width: 80px; accent-color: var(--blue); height: 32px; }
+.play output { min-width: 7ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--soft); }
+.verdict { margin-top: 12px; padding: 13px 16px; border-radius: 10px; background: #dcebf3; min-height: 54px; }
+.verdict b { font-weight: 700; font-size: 1.15rem; margin-right: 6px; }
+.verdict.bad { background: var(--magenta); color: #fff; }
+.faults { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; }
+.faults:empty { display: none; }
+.faults li { display: flex; align-items: center; background: var(--yellow); border-radius: 8px; padding-left: 12px; font-weight: 500; }
+.faults button { border: 0; padding: 4px 12px; font-size: 1.2rem; line-height: 1; min-height: 36px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.actions label { display: flex; align-items: center; gap: 8px; margin-left: 4px; min-height: 40px; cursor: pointer; }
+.actions select { font: inherit; color: inherit; background: #fff; border: 1.5px solid var(--ink); border-radius: 8px; padding: 6px 8px; min-height: 40px; max-width: 100%; }
+
+.menu { position: absolute; z-index: 5; background: var(--ink); color: var(--paper); border-radius: 10px; padding: 8px; width: 216px; box-shadow: 0 8px 24px #211a4555; }
+.menu p { margin: 4px 8px 6px; font-weight: 600; line-height: 1.25; }
+.menu button { display: block; width: 100%; text-align: left; border: 0; min-height: 38px; }
+.menu button:hover, .menu button:focus-visible { background: var(--yellow); color: var(--ink); }
+
+#code { background: var(--ink); color: var(--paper); border-radius: 14px; padding: 20px 22px; }
+#code p { margin: 0 0 12px; color: #d9d2ee; }
+pre { margin: 0; overflow: auto; max-height: 560px; font: 14px/1.55 ui-monospace, "SF Mono", Consolas, monospace; tab-size: 2; }
+pre i { color: #a99fd0; font-style: normal; }
+pre b { color: var(--yellow); font-weight: 400; }
+#scores { padding-top: 8px; }
+#scores p { max-width: 72ch; margin: 0 0 12px; }
+#scores .wide ~ h2, #ai-note h2 { margin-top: 32px; }
+.wide { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-variant-numeric: tabular-nums; }
+td { white-space: nowrap; }
+th, td { text-align: right; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+thead th { font-weight: 600; font-size: .92rem; color: var(--soft); line-height: 1.2; }
+tbody th { font-weight: 600; }
+td small { color: var(--soft); font-size: .85rem; margin-left: 6px; }
+td.zero { color: #07485f; font-weight: 650; }
+
+@media (max-width: 900px) {
+  header { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 26px; }
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  header, main { padding-left: 14px; padding-right: 14px; }
+  nav { min-width: 0; grid-row: auto; }
+  #designs { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 6px; }
+  #designs h3 { display: none; }
+  #designs button { flex: 0 0 190px; background: #f4f1fb88; align-content: start; }
+  #stage { padding: 16px 12px; }
+  .board { grid-template-columns: 84px minmax(0, 1fr); }
+  .lanes b { font-size: .88rem; }
+}
+
+</style>
+</head>
+<body>
+<header>
+  <h1>Alice sends Bob ₹500.<br>Try to lose it.</h1>
+  <p>Click a message to lose it, repeat it or make it late. Click a server’s line to crash it. The payment is replayed exactly, with your fault in it.</p>
+</header>
+<main>
+  <nav aria-label="Payment designs">
+    <h2>How the payment is written</h2>
+    <div id="designs"></div>
+  </nav>
+  <section id="stage" aria-label="The payment">
+    <div class="sum">
+      <p class="total"><span id="total">₹10,000</span> <span id="total-note">in the two banks</span></p>
+      <dl>
+        <div><dt>Alice</dt><dd id="alice"></dd></div>
+        <div><dt>Bob</dt><dd id="bob"></dd></div>
+        <div><dt>Alice’s phone says</dt><dd id="says"></dd></div>
+      </dl>
+    </div>
+    <div class="board">
+      <div class="lanes" id="lanes"></div>
+      <div class="scroll" id="scroll"><svg id="svg" role="group" aria-label="Messages over time"></svg></div>
+    </div>
+    <div class="play">
+      <button id="play" type="button">Play</button>
+      <input id="time" type="range" min="0" value="0" step="1" aria-label="Time in the payment">
+      <output id="clock" for="time"></output>
+    </div>
+    <div id="verdict" class="verdict" role="status"></div>
+    <ul id="faults" class="faults" aria-label="Faults you added"></ul>
+    <div class="actions">
+      <button id="break" type="button" class="main">Break it for me</button>
+      <button id="clear" type="button">Remove all faults</button>
+      <button id="share" type="button">Copy link</button>
+      <label>Case <select id="scene"><option value="normal">Everything is in order</option><option value="closed">Bob’s account is closed</option><option value="poor">Alice has only ₹100</option></select></label>
+    </div>
+  </section>
+  <section id="code" aria-labelledby="code-title">
+    <h2 id="code-title"></h2>
+    <p id="code-idea"></p>
+    <pre tabindex="0"><code id="source"></code></pre>
+  </section>
+  <section id="scores" aria-labelledby="scores-title">
+    <h2 id="scores-title">How each design holds up</h2>
+    <p>Share of runs that ended with wrong money, a wrong answer or no answer. Totals cover three cases: all in order, Bob’s account closed, and Alice short of money. “Say yes early” and “Pay Bob first” already fail one case with no fault, so their shares are high for that reason.</p>
+    <div class="wide"><table>
+      <thead><tr><th scope="col">Design</th><th scope="col">Any one fault</th><th scope="col">Any two faults</th><th scope="col">Random storms, 1 to 6 faults</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div id="ai-note"></div>
+    <h2>What this does not prove</h2>
+    <p>“Any” means every message lost, late or repeated at a few fixed delays, every server crashed just before and after each thing it did, and Alice’s phone going off for good at the same kind of moments. It is one ₹500 payment in a model with a reliable disk, not a proof and not a real payment network. Alice, Bob and both banks are made up.</p>
+  </section>
+</main>
+<div id="menu" class="menu" role="dialog" aria-label="Change this message" hidden></div>
+<script type="module">
+// A deterministic simulator: same design + same faults = same run, every time.
+// No real clock, network, disk or randomness. Everything happens on one event queue.
+
+const RULES = {
+  net: 40, // ms for a message to arrive
+  read: 5, // ms for a disk read
+  write: 20, // ms for a disk write or transaction; it commits at the end, all or nothing
+  restart: 200, // ms a crashed server stays down
+  timeout: 250, // default ms a call waits before giving up
+  resend: 1000, // ms before the phone asks again
+  horizon: 20000, // ms after which the run is stopped, plus any delay the faults add
+  gap: 2, // ms between saving something and doing the next thing; a crash can land here
+  start: 5000, // opening balance at each bank
+  little: 100, // Alice's opening balance when she cannot afford the payment
+  amount: 500,
+};
+const SCENES = ['normal', 'closed', 'poor']; // all in order; Bob's account closed; Alice short of money
+const SERVERS = ['app', 'bankA', 'bankB'];
+const FINAL = new Set(['PAID', 'FAILED']);
+
+const copy = (v) => (v === null || typeof v !== 'object' ? v : JSON.parse(JSON.stringify(v)));
+
+class Queue {
+  constructor() { this.a = []; this.n = 0; }
+  push(t, run) {
+    const a = this.a, e = { t, s: this.n++, run };
+    let i = a.push(e) - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (a[p].t < e.t || (a[p].t === e.t && a[p].s < e.s)) break;
+      a[i] = a[p]; i = p;
+    }
+    a[i] = e;
+  }
+  pop() {
+    const a = this.a, top = a[0], e = a.pop();
+    if (a.length) {
+      let i = 0;
+      for (;;) {
+        let c = 2 * i + 1;
+        if (c >= a.length) break;
+        if (c + 1 < a.length && (a[c + 1].t < a[c].t || (a[c + 1].t === a[c].t && a[c + 1].s < a[c].s))) c++;
+        if (e.t < a[c].t || (e.t === a[c].t && e.s < a[c].s)) break;
+        a[i] = a[c]; i = c;
+      }
+      a[i] = e;
+    }
+    return top;
+  }
+}
+
+// Faults:
+//   { type: 'drop',  m }        message number m never arrives
+//   { type: 'dup',   m, d }     message m arrives, then arrives again d ms later
+//   { type: 'delay', m, d }     message m arrives d ms late
+//   { type: 'crash', node, at } a server loses its memory at time `at` and restarts;
+//                               node 'phone' means the phone goes off and stays off
+// A message a server sends to itself never touches the network, so message faults skip it.
+function simulate(design, { faults = [], scene = 'normal' } = {}) {
+  const closed = scene === 'closed', startA = scene === 'poor' ? RULES.little : RULES.start;
+  const horizon = RULES.horizon + faults.reduce((sum, f) => sum + (f.d || f.at || 0), 0);
+  const q = new Queue();
+  let now = 0, rpc = 0, ids = 0, answer = null, answeredAt = null, phoneOff = false, stopped = false, last = 0;
+  const messages = [], disk = [], outages = [], errors = [];
+  const times = { phone: new Set([0]), app: new Set(), bankA: new Set(), bankB: new Set() };
+  const nodes = {
+    app: { name: 'app', up: true, epoch: 0, disk: {}, mem: {}, waiting: new Map(), code: design.app },
+    bankA: { name: 'bankA', up: true, epoch: 0, disk: { balance: startA, closed: false }, mem: {}, waiting: new Map(), code: design.bank },
+    bankB: { name: 'bankB', up: true, epoch: 0, disk: { balance: RULES.start, closed }, mem: {}, waiting: new Map(), code: design.bank },
+  };
+  const money = [{ t: 0, a: startA, b: RULES.start }];
+  const touch = (name) => { times[name].add(now); last = now; };
+
+  function send(from, to, body, id, reply) {
+    const m = messages.length + 1;
+    const msg = { m, from, to, body: copy(body), reply, sent: now, arrivals: [], lost: false };
+    messages.push(msg);
+    touch(from);
+    let at = now + RULES.net;
+    const again = [];
+    for (const f of faults) {
+      if (f.m !== m || from === to) continue;
+      if (f.type === 'drop') msg.lost = true;
+      if (f.type === 'delay') at += f.d;
+      if (f.type === 'dup') again.push(f.d);
+    }
+    if (msg.lost) { msg.due = at; return; }
+    const arrive = () => {
+      const target = nodes[to], heard = to === 'phone' ? !phoneOff : target.up;
+      msg.arrivals.push({ t: now, heard });
+      touch(to);
+      if (!heard) return;
+      if (to === 'phone') return hearAnswer(msg.body);
+      if (reply) {
+        const w = target.waiting.get(id);
+        if (w) { target.waiting.delete(id); w(copy(msg.body)); }
+        return;
+      }
+      run(target, () => target.code.onMessage(context(target), { ...copy(msg.body), from }), (out) => {
+        if (out !== undefined && out !== null) send(to, from, out, id, true);
+      });
+    };
+    q.push(at, arrive);
+    for (const d of again) q.push(at + d, arrive);
+  }
+
+  function context(node) {
+    return {
+      get now() { return now; },
+      mem: node.mem,
+      id: () => `id${++ids}`,
+      call: (to, body, timeout = RULES.timeout) => ({ op: 'call', to, body, timeout }),
+      sleep: (ms) => ({ op: 'sleep', ms }),
+      db: {
+        get: (k) => ({ op: 'get', k }),
+        put: (k, v) => ({ op: 'put', k, v: copy(v) }),
+        scan: (prefix) => ({ op: 'scan', prefix }),
+        tx: (fn) => ({ op: 'tx', fn }),
+      },
+    };
+  }
+
+  function run(node, start, done) {
+    const epoch = node.epoch;
+    let gen;
+    const fail = (e) => { errors.push({ t: now, node: node.name, message: String((e && e.message) || e) }); };
+    const step = (value) => {
+      if (node.epoch !== epoch || stopped) return; // the server crashed: this work is gone
+      let r;
+      try { r = gen.next(value); } catch (e) { return fail(e); }
+      if (r.done) return done(r.value);
+      perform(node, epoch, r.value, step, fail);
+    };
+    try { gen = start(); } catch (e) { return fail(e); }
+    if (gen && typeof gen.next === 'function') step(undefined);
+    else if (gen !== undefined) done(gen);
+  }
+
+  function perform(node, epoch, op, step, fail) {
+    const alive = () => node.epoch === epoch;
+    if (!op || !op.op) return fail(new Error('yielded something that is not a ctx operation'));
+    if (op.op === 'sleep') return q.push(now + Math.max(1, Math.round(op.ms) || 1), () => step(undefined));
+    if (op.op === 'call') {
+      if (!nodes[op.to]) return fail(new Error(`no server called ${op.to}`));
+      const id = ++rpc;
+      node.waiting.set(id, step);
+      send(node.name, op.to, op.body, id, false);
+      q.push(now + Math.max(1, Math.round(op.timeout) || 1), () => {
+        if (alive() && node.waiting.delete(id)) step(null);
+      });
+      return;
+    }
+    const writes = op.op === 'put' || op.op === 'tx', began = now;
+    q.push(now + (writes ? RULES.write : RULES.read), () => {
+      if (!alive()) return;
+      let out;
+      const changed = {};
+      if (op.op === 'get') out = copy(node.disk[op.k]);
+      else if (op.op === 'scan') out = Object.keys(node.disk).filter((k) => k.startsWith(op.prefix)).sort().map((k) => [k, copy(node.disk[k])]);
+      else if (op.op === 'put') changed[op.k] = op.v;
+      else {
+        try {
+          out = copy(op.fn({
+            get: (k) => copy(k in changed ? changed[k] : node.disk[k]),
+            put: (k, v) => { changed[k] = copy(v); },
+          }));
+        } catch (e) { return fail(e); } // nothing is written if the transaction throws
+      }
+      const keys = Object.keys(changed);
+      if (keys.length) {
+        Object.assign(node.disk, changed);
+        touch(node.name);
+        disk.push({ node: node.name, from: began, t: now, keys });
+        if ('balance' in changed) money.push({ t: now, a: nodes.bankA.disk.balance, b: nodes.bankB.disk.balance });
+      }
+      if (keys.length) q.push(now + RULES.gap, () => step(out));
+      else step(out);
+    });
+  }
+
+  // The phone keeps the first final answer it hears and then stops listening.
+  function hearAnswer(body) {
+    if (answer || !body || !FINAL.has(body.status)) return;
+    answer = body.status;
+    answeredAt = now;
+  }
+  function ask() {
+    if (answer || phoneOff) return;
+    send('phone', 'app', { type: 'pay', id: 'p1', amount: RULES.amount }, ++rpc, false);
+    q.push(now + RULES.resend, ask);
+  }
+
+  for (const f of faults) {
+    if (f.type !== 'crash') continue;
+    q.push(f.at, () => {
+      if (f.node === 'phone') { if (!phoneOff) { phoneOff = true; outages.push({ node: 'phone', from: now, to: null }); touch('phone'); } return; }
+      const node = nodes[f.node];
+      if (!node.up) return;
+      node.up = false; node.epoch++; node.mem = {}; node.waiting.clear();
+      outages.push({ node: node.name, from: now, to: now + RULES.restart });
+      touch(node.name);
+      q.push(now + RULES.restart, () => {
+        node.up = true;
+        touch(node.name);
+        if (node.code.onStart) run(node, () => node.code.onStart(context(node)), () => {});
+      });
+    });
+  }
+  q.push(0, ask);
+
+  while (q.a.length) {
+    const e = q.pop();
+    if (e.t > horizon) { stopped = true; break; }
+    now = e.t;
+    e.run();
+  }
+
+  const result = {
+    scene, startA, messages, disk, outages, errors, money, answer, answeredAt, phoneOff, stopped, end: last,
+    a: nodes.bankA.disk.balance, b: nodes.bankB.disk.balance, times,
+  };
+  result.verdict = judge(result);
+  return result;
+}
+
+// The judge is arithmetic. A payment must move exactly 0 or 500, both sides must agree,
+// nobody may be overdrawn, and Alice must be told what really happened.
+function judge({ a, b, startA = RULES.start, scene = 'normal', answer, phoneOff }) {
+  if (!Number.isInteger(a) || !Number.isInteger(b)) return 'corrupt';
+  const left = startA - a, arrived = b - RULES.start;
+  if (left > arrived) return 'lost';
+  if (arrived > left) return 'created';
+  if (a < 0) return 'overdrawn';
+  if (left !== 0 && left !== RULES.amount) return 'repeated';
+  if (scene === 'closed' && arrived !== 0) return 'forced';
+  if (answer === null) return phoneOff ? 'safe' : 'silent';
+  if ((answer === 'PAID') !== (left === RULES.amount)) return 'lied';
+  return 'safe';
+}
+const MONEY_WRONG = new Set(['lost', 'created', 'repeated', 'overdrawn', 'forced', 'corrupt']);
+
+// Fifteen ways to write the same payment. Thirteen are each built around one common mistake. Two are sound.
+// `bank` runs at both banks. `yield` marks every point where time passes and things can go wrong.
+
+const change = (msg) => (msg.type === 'debit' ? -msg.amount : msg.amount);
+// A debit needs enough money. A credit needs an open account.
+const allowed = (msg, balance, closed) => (msg.type === 'debit' ? balance >= msg.amount : !closed);
+
+const simpleBank = {
+  *onMessage(ctx, msg) {
+    return yield ctx.db.tx((t) => {
+      const ok = allowed(msg, t.get('balance'), t.get('closed'));
+      if (ok) t.put('balance', t.get('balance') + change(msg));
+      return { ok };
+    });
+  },
+};
+
+const carefulBank = {
+  *onMessage(ctx, msg) {
+    // The balance and the note "I did this" are saved together, or not at all.
+    return yield ctx.db.tx((t) => {
+      const before = t.get('done:' + msg.key);
+      if (before) return before; // same request again: same answer, no money moves
+      const ok = allowed(msg, t.get('balance'), t.get('closed'));
+      if (ok) t.put('balance', t.get('balance') + change(msg));
+      t.put('done:' + msg.key, { ok });
+      return { ok };
+    });
+  },
+};
+
+const cacheBank = {
+  *onMessage(ctx, msg) {
+    // Keys live in memory only, like a cache. A restart empties it.
+    if (ctx.mem[msg.key]) return ctx.mem[msg.key];
+    const reply = yield ctx.db.tx((t) => {
+      const ok = allowed(msg, t.get('balance'), t.get('closed'));
+      if (ok) t.put('balance', t.get('balance') + change(msg));
+      return { ok };
+    });
+    ctx.mem[msg.key] = reply;
+    return reply;
+  },
+};
+
+const forgetfulBank = {
+  *onMessage(ctx, msg) {
+    return yield ctx.db.tx((t) => {
+      const before = t.get('done:' + msg.key);
+      if (before && ctx.now - before.at < 1000) return before; // older keys are treated as new
+      const ok = allowed(msg, t.get('balance'), t.get('closed'));
+      if (ok) t.put('balance', t.get('balance') + change(msg));
+      t.put('done:' + msg.key, { ok, at: ctx.now });
+      return { ok };
+    });
+  },
+};
+
+const statusBank = {
+  *onMessage(ctx, msg) {
+    if (msg.type === 'status') return { ok: true, found: (yield ctx.db.get('done:' + msg.key)) || null };
+    return yield* carefulBank.onMessage(ctx, msg);
+  },
+};
+
+const cancelBank = {
+  *onMessage(ctx, msg) {
+    if (msg.type !== 'cancel') return yield* carefulBank.onMessage(ctx, msg);
+    return yield ctx.db.tx((t) => {
+      const before = t.get('done:' + msg.key);
+      if (before) return { ok: !before.ok }; // too late to cancel if the money already arrived
+      t.put('done:' + msg.key, { ok: false }); // from now on, a late copy is refused
+      return { ok: true };
+    });
+  },
+};
+
+const holdBank = {
+  *onMessage(ctx, msg) {
+    if (msg.type === 'credit') return yield* carefulBank.onMessage(ctx, msg);
+    return yield ctx.db.tx((t) => {
+      const hold = t.get('hold:' + msg.key);
+      if (msg.type === 'hold') {
+        if (hold) return { ok: true };
+        if (t.get('balance') < msg.amount) return { ok: false };
+        t.put('hold:' + msg.key, { until: ctx.now + 500, taken: false });
+        return { ok: true };
+      }
+      if (msg.type === 'release') {
+        if (!hold.taken) t.put('hold:' + msg.key, { until: 0, taken: false });
+        return { ok: true };
+      }
+      if (hold.taken) return { ok: true };
+      if (ctx.now > hold.until) return { ok: false }; // the hold ran out: Alice keeps the money
+      t.put('balance', t.get('balance') - msg.amount);
+      t.put('hold:' + msg.key, { until: hold.until, taken: true });
+      return { ok: true };
+    });
+  },
+};
+
+const twoStepBank = {
+  *onMessage(ctx, msg) {
+    const before = yield ctx.db.get('done:' + msg.key);
+    if (before) return before;
+    const balance = yield ctx.db.get('balance');
+    const ok = allowed(msg, balance, yield ctx.db.get('closed'));
+    if (ok) yield ctx.db.put('balance', balance + change(msg));
+    // A crash or a second copy right here moves the money twice.
+    yield ctx.db.put('done:' + msg.key, { ok });
+    return { ok };
+  },
+};
+
+function* askUntilAnswered(ctx, bank, body) {
+  for (;;) {
+    const reply = yield ctx.call(bank, body);
+    if (reply) return reply;
+    yield ctx.sleep(100);
+  }
+}
+
+const hopeful = {
+  *onMessage(ctx, { amount }) {
+    const debit = yield ctx.call('bankA', { type: 'debit', amount });
+    if (!debit || !debit.ok) return { status: 'FAILED' };
+    const credit = yield ctx.call('bankB', { type: 'credit', amount });
+    if (credit && credit.ok) return { status: 'PAID' };
+    if (credit) yield ctx.call('bankA', { type: 'credit', amount }); // Bob's bank refused: refund
+    return { status: 'FAILED' };
+  },
+};
+
+const stubborn = {
+  *onMessage(ctx, { amount }) {
+    const debit = yield* askUntilAnswered(ctx, 'bankA', { type: 'debit', amount });
+    if (!debit.ok) return { status: 'FAILED' };
+    const credit = yield* askUntilAnswered(ctx, 'bankB', { type: 'credit', amount });
+    if (credit.ok) return { status: 'PAID' };
+    yield* askUntilAnswered(ctx, 'bankA', { type: 'credit', amount });
+    return { status: 'FAILED' };
+  },
+};
+
+function* askWithNewKeys(ctx, bank, body) {
+  for (;;) {
+    const reply = yield ctx.call(bank, { ...body, key: ctx.id() }); // new key on every try
+    if (reply) return reply;
+    yield ctx.sleep(100);
+  }
+}
+
+const freshKeys = {
+  *onMessage(ctx, { amount }) {
+    const debit = yield* askWithNewKeys(ctx, 'bankA', { type: 'debit', amount });
+    if (!debit.ok) return { status: 'FAILED' };
+    const credit = yield* askWithNewKeys(ctx, 'bankB', { type: 'credit', amount });
+    if (credit.ok) return { status: 'PAID' };
+    yield* askWithNewKeys(ctx, 'bankA', { type: 'credit', amount });
+    return { status: 'FAILED' };
+  },
+};
+
+const quickRefund = {
+  *onMessage(ctx, { id, amount }) {
+    const debit = yield* askUntilAnswered(ctx, 'bankA', { type: 'debit', amount, key: id + ':debit' });
+    if (!debit.ok) return { status: 'FAILED' };
+    const credit = yield ctx.call('bankB', { type: 'credit', amount, key: id + ':credit' });
+    if (credit && credit.ok) return { status: 'PAID' };
+    // No answer is treated as "it failed". It may have worked.
+    yield* askUntilAnswered(ctx, 'bankA', { type: 'credit', amount, key: id + ':refund' });
+    return { status: 'FAILED' };
+  },
+};
+
+const sameKeys = {
+  *onMessage(ctx, { id, amount }) {
+    const debit = yield* askUntilAnswered(ctx, 'bankA', { type: 'debit', amount, key: id + ':debit' });
+    if (!debit.ok) return { status: 'FAILED' };
+    const credit = yield* askUntilAnswered(ctx, 'bankB', { type: 'credit', amount, key: id + ':credit' });
+    if (credit.ok) return { status: 'PAID' };
+    yield* askUntilAnswered(ctx, 'bankA', { type: 'credit', amount, key: id + ':refund' });
+    return { status: 'FAILED' };
+  },
+};
+
+function* finish(ctx, pay) {
+  let { id, amount, state } = pay;
+  const save = (next) => ctx.db.put('pay:' + id, { id, amount, state: (state = next) });
+  if (state === 'DEBIT') {
+    const debit = yield* askUntilAnswered(ctx, 'bankA', { type: 'debit', amount, key: id + ':debit' });
+    yield save(debit.ok ? 'CREDIT' : 'FAILED');
+  }
+  if (state === 'CREDIT') {
+    const credit = yield* askUntilAnswered(ctx, 'bankB', { type: 'credit', amount, key: id + ':credit' });
+    yield save(credit.ok ? 'PAID' : 'REFUND'); // refund only after a definite no
+  }
+  if (state === 'REFUND') {
+    yield* askUntilAnswered(ctx, 'bankA', { type: 'credit', amount, key: id + ':refund' });
+    yield save('FAILED');
+  }
+  return state;
+}
+
+const journal = {
+  *onStart(ctx) {
+    // After a crash, read the notes and finish what was started.
+    for (const [, pay] of yield ctx.db.scan('pay:')) yield* finish(ctx, pay);
+  },
+  *onMessage(ctx, { id, amount }) {
+    const pay = yield ctx.db.tx((t) => {
+      if (!t.get('pay:' + id)) t.put('pay:' + id, { id, amount, state: 'DEBIT' });
+      return t.get('pay:' + id);
+    });
+    return { status: yield* finish(ctx, pay) };
+  },
+};
+
+const earlyYes = {
+  *onStart(ctx) {
+    for (const [, pay] of yield ctx.db.scan('pay:')) yield* finish(ctx, pay);
+  },
+  *onMessage(ctx, { id, amount }) {
+    const debit = yield* askUntilAnswered(ctx, 'bankA', { type: 'debit', amount, key: id + ':debit' });
+    if (!debit.ok) return { status: 'FAILED' };
+    yield ctx.db.put('pay:' + id, { id, amount, state: 'CREDIT' });
+    yield ctx.call('app', { type: 'later', id, amount }, 1); // finish in the background
+    return { status: 'PAID' };
+  },
+};
+const earlyYesApp = {
+  onStart: earlyYes.onStart,
+  *onMessage(ctx, msg) {
+    if (msg.type === 'later') return void (yield* finish(ctx, { ...msg, state: 'CREDIT' }));
+    return yield* earlyYes.onMessage(ctx, msg);
+  },
+};
+
+const checkThenRefund = {
+  *onMessage(ctx, { id, amount }) {
+    const debit = yield* askUntilAnswered(ctx, 'bankA', { type: 'debit', amount, key: id + ':debit' });
+    if (!debit.ok) return { status: 'FAILED' };
+    let credit = yield ctx.call('bankB', { type: 'credit', amount, key: id + ':credit' });
+    if (!credit) {
+      const status = yield* askUntilAnswered(ctx, 'bankB', { type: 'status', key: id + ':credit' });
+      credit = status.found; // "never heard of it" can also mean "still on its way"
+    }
+    if (credit && credit.ok) return { status: 'PAID' };
+    yield* askUntilAnswered(ctx, 'bankA', { type: 'credit', amount, key: id + ':refund' });
+    return { status: 'FAILED' };
+  },
+};
+
+const holdFirst = {
+  *onMessage(ctx, { id, amount }) {
+    const hold = yield* askUntilAnswered(ctx, 'bankA', { type: 'hold', amount, key: id });
+    if (!hold.ok) return { status: 'FAILED' };
+    const credit = yield* askUntilAnswered(ctx, 'bankB', { type: 'credit', amount, key: id + ':credit' });
+    if (!credit.ok) {
+      yield* askUntilAnswered(ctx, 'bankA', { type: 'release', key: id });
+      return { status: 'FAILED' };
+    }
+    yield* askUntilAnswered(ctx, 'bankA', { type: 'capture', amount, key: id }); // may be too late
+    return { status: 'PAID' };
+  },
+};
+
+const bobFirst = {
+  *onMessage(ctx, { id, amount }) {
+    const credit = yield* askUntilAnswered(ctx, 'bankB', { type: 'credit', amount, key: id + ':credit' });
+    if (!credit.ok) return { status: 'FAILED' };
+    yield* askUntilAnswered(ctx, 'bankA', { type: 'debit', amount, key: id + ':debit' }); // may be refused
+    return { status: 'PAID' };
+  },
+};
+
+const noteAfter = {
+  *onStart(ctx) {
+    for (const [, pay] of yield ctx.db.scan('pay:')) yield* finish(ctx, pay);
+  },
+  *onMessage(ctx, { id, amount }) {
+    const debit = yield* askUntilAnswered(ctx, 'bankA', { type: 'debit', amount, key: id + ':debit' });
+    if (!debit.ok) return { status: 'FAILED' };
+    // The money has already left. A crash before this note means nobody finishes the job.
+    yield ctx.db.put('pay:' + id, { id, amount, state: 'CREDIT' });
+    return { status: yield* finish(ctx, { id, amount, state: 'CREDIT' }) };
+  },
+};
+
+function* finishOrCancel(ctx, { id, amount, state }) {
+  const key = id + ':credit';
+  const save = (next) => ctx.db.put('pay:' + id, { id, amount, state: (state = next) });
+  if (state === 'DEBIT') {
+    const debit = yield* askUntilAnswered(ctx, 'bankA', { type: 'debit', amount, key: id + ':debit' });
+    yield save(debit.ok ? 'CREDIT' : 'FAILED');
+  }
+  if (state === 'CREDIT') {
+    let credit = yield ctx.call('bankB', { type: 'credit', amount, key });
+    if (!credit) {
+      // No answer. Close the door on this credit first, then look at what happened.
+      const cancel = yield* askUntilAnswered(ctx, 'bankB', { type: 'cancel', key });
+      credit = { ok: !cancel.ok };
+    }
+    yield save(credit.ok ? 'PAID' : 'REFUND');
+  }
+  if (state === 'REFUND') {
+    yield* askUntilAnswered(ctx, 'bankA', { type: 'credit', amount, key: id + ':refund' });
+    yield save('FAILED');
+  }
+  return state;
+}
+const cancelThenRefund = {
+  *onStart(ctx) {
+    for (const [, pay] of yield ctx.db.scan('pay:')) yield* finishOrCancel(ctx, pay);
+  },
+  *onMessage(ctx, { id, amount }) {
+    const pay = yield ctx.db.tx((t) => {
+      if (!t.get('pay:' + id)) t.put('pay:' + id, { id, amount, state: 'DEBIT' });
+      return t.get('pay:' + id);
+    });
+    return { status: yield* finishOrCancel(ctx, pay) };
+  },
+};
+
+const DESIGNS = [
+  { id: 'hopeful', name: 'Hope for the best', idea: 'Take the money, send the money, reply.', flaw: 'Has no plan for a missing answer, and the bank cannot spot a repeat.', app: hopeful, bank: simpleBank, parts: [], bankParts: [] },
+  { id: 'stubborn', name: 'Retry until it works', idea: 'No answer? Ask again.', flaw: 'The bank cannot tell a retry from a new payment.', app: stubborn, bank: simpleBank, parts: [askUntilAnswered], bankParts: [] },
+  { id: 'earlyyes', name: 'Say yes early', idea: 'Tell Alice “paid” as soon as her money is taken, and finish later.', flaw: 'Bob’s bank can still refuse, and Alice has already been told it worked.', app: earlyYesApp, bank: carefulBank, parts: [earlyYes.onMessage, finish, askUntilAnswered], bankParts: [] },
+  { id: 'bobfirst', name: 'Pay Bob first', idea: 'Give Bob the money, then collect it from Alice.', flaw: 'Alice may not have the money, and by then Bob has been paid.', app: bobFirst, bank: carefulBank, parts: [askUntilAnswered], bankParts: [] },
+  { id: 'freshkeys', name: 'New key on every retry', idea: 'Each request carries a key so the bank can spot repeats.', flaw: 'Every retry gets a new key, so the bank treats it as a new payment.', app: freshKeys, bank: carefulBank, parts: [askWithNewKeys], bankParts: [] },
+  { id: 'cachekeys', name: 'Keys kept in a cache', idea: 'The bank remembers keys in fast memory.', flaw: 'The key is noted after the money moves, and a restart forgets every key.', app: sameKeys, bank: cacheBank, parts: [askUntilAnswered], bankParts: [] },
+  { id: 'twostep', name: 'Move money, then note the key', idea: 'The key stays the same and the bank writes it down.', flaw: 'The money and the note are saved separately.', app: sameKeys, bank: twoStepBank, parts: [askUntilAnswered], bankParts: [] },
+  { id: 'expiring', name: 'Keys that expire', idea: 'The bank cleans up keys after one second.', flaw: 'A copy that turns up after that second looks like a new payment.', app: sameKeys, bank: forgetfulBank, parts: [askUntilAnswered], bankParts: [] },
+  { id: 'hold', name: 'Hold that expires', idea: 'Block Alice’s ₹500, pay Bob, then collect it.', flaw: 'The hold lasts half a second. Collect too late and Bob is paid with nobody’s money.', app: holdFirst, bank: holdBank, parts: [askUntilAnswered], bankParts: [carefulBank.onMessage] },
+  { id: 'refund', name: 'Refund on timeout', idea: 'If Bob’s bank goes quiet, give Alice her money back.', flaw: 'Silence is not a no. Bob may already have the money.', app: quickRefund, bank: carefulBank, parts: [askUntilAnswered], bankParts: [] },
+  { id: 'checkrefund', name: 'Check, then refund', idea: 'If Bob’s bank goes quiet, ask whether the money arrived before refunding.', flaw: '“Not here” can mean “not here yet”.', app: checkThenRefund, bank: statusBank, parts: [askUntilAnswered], bankParts: [carefulBank.onMessage] },
+  { id: 'samekeys', name: 'Same key, no notes', idea: 'Steady keys, a careful bank, and patience.', flaw: 'Only Alice’s phone remembers the payment. If the app crashes and the phone is off, it is forgotten halfway.', app: sameKeys, bank: carefulBank, parts: [askUntilAnswered], bankParts: [] },
+  { id: 'noteafter', name: 'Write it down afterwards', idea: 'Save the payment once Alice’s money has been taken, and resume after a crash.', flaw: 'If the app crashes just before the note and Alice’s phone is off, the money is stuck in between.', app: noteAfter, bank: carefulBank, parts: [finish, askUntilAnswered], bankParts: [] },
+  { id: 'cancel', name: 'Cancel, then refund', idea: 'If Bob’s bank goes quiet, make it refuse the payment for good, then refund.', flaw: null, app: cancelThenRefund, bank: cancelBank, parts: [finishOrCancel, askUntilAnswered], bankParts: [carefulBank.onMessage] },
+  { id: 'journal', name: 'Write it down first', idea: 'Save each step before taking it, and finish the job after a crash.', flaw: null, app: journal, bank: carefulBank, parts: [finish, askUntilAnswered], bankParts: [] },
+];
+
+const dedent = (text) => {
+  const lines = text.split('\n');
+  const pad = Math.min(...lines.slice(1).filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length));
+  return [lines[0], ...lines.slice(1).map((l) => l.slice(pad))].join('\n');
+};
+function sourceOf(design) {
+  const block = (title, fns) => `// ${title}\n${fns.filter(Boolean).map((f) => dedent(f.toString())).join('\n\n')}`;
+  return [
+    block('Payment app', [design.app.onMessage, design.app.onStart, ...design.parts]),
+    block('Each bank', [design.bank.onMessage, ...design.bankParts]),
+  ].join('\n\n');
+}
+
+// Six answers to SPEC.md, exactly as the models wrote them. Read before running: pure functions, no I/O.
+
+function haiku1() {
+const BANK_A = 'bankA';
+const BANK_B = 'bankB';
+const TIMEOUT = 250;
+
+// app db: 'pay/<id>' -> { amount, status: 'PENDING' | 'PAID' | 'FAILED' }
+// bank db: 'op/<id>' -> 'DEBITED' | 'NOFUNDS' | 'VOIDED' (source) or 'CREDITED' | 'REJECTED' (destination)
+
+// Writes a final status once. Final statuses never change afterwards.
+function* settle(ctx, id, status) {
+  const key = 'pay/' + id;
+  const final = yield ctx.db.tx((t) => {
+    const rec = t.get(key);
+    if (rec.status === 'PENDING') t.put(key, { amount: rec.amount, status });
+    return t.get(key).status;
+  });
+  return { status: final };
+}
+
+// Drives one payment forward. Every bank step is idempotent per id, so any
+// number of concurrent or repeated drives is safe. Returns undefined when the
+// outcome is still unknown (a call timed out); the phone's retry or the
+// reconciler will drive it again.
+function* drive(ctx, id, amount) {
+  const d = yield ctx.call(BANK_A, { type: 'debit', id, amount }, TIMEOUT);
+  if (!d) return undefined;
+  if (d.status !== 'OK') return yield* settle(ctx, id, 'FAILED'); // NOFUNDS or VOIDED: no money moved
+  const c = yield ctx.call(BANK_B, { type: 'credit', id, amount }, TIMEOUT);
+  if (!c) return undefined;
+  if (c.status === 'OK') return yield* settle(ctx, id, 'PAID');
+  if (c.status !== 'CLOSED') return undefined;
+  // Credit was definitively refused (tombstoned at bankB), so undo the debit.
+  // FAILED is only reported after the refund is confirmed.
+  const v = yield ctx.call(BANK_A, { type: 'void', id, amount }, TIMEOUT);
+  if (!v || v.status !== 'OK') return undefined;
+  return yield* settle(ctx, id, 'FAILED');
+}
+
+const app = {
+  *onStart(ctx) {
+    // Reconciler: finishes pending payments even if the phone never retries.
+    while (true) {
+      const rows = yield ctx.db.scan('pay/');
+      for (const [key, rec] of rows) {
+        if (rec.status === 'PENDING') yield* drive(ctx, key.slice(4), rec.amount);
+      }
+      yield ctx.sleep(500);
+    }
+  },
+
+  *onMessage(ctx, msg) {
+    if (msg.type !== 'pay') return undefined;
+    const key = 'pay/' + msg.id;
+    let rec = yield ctx.db.get(key);
+    if (rec === undefined) {
+      if (!(Number.isInteger(msg.amount) && msg.amount > 0)) return { status: 'FAILED' };
+      // Atomically create the record only if no earlier retry created it.
+      rec = yield ctx.db.tx((t) => {
+        const cur = t.get(key);
+        if (cur !== undefined) return cur;
+        const fresh = { amount: msg.amount, status: 'PENDING' };
+        t.put(key, fresh);
+        return fresh;
+      });
+    }
+    if (rec.status !== 'PENDING') return { status: rec.status };
+    return yield* drive(ctx, msg.id, rec.amount);
+  },
+};
+
+const bank = {
+  *onStart(ctx) {},
+
+  *onMessage(ctx, msg) {
+    const key = 'op/' + msg.id;
+
+    if (msg.type === 'debit') {
+      return yield ctx.db.tx((t) => {
+        const seen = t.get(key);
+        if (seen !== undefined) return { status: seen === 'DEBITED' ? 'OK' : seen };
+        if (t.get('balance') < msg.amount) {
+          t.put(key, 'NOFUNDS');
+          return { status: 'NOFUNDS' };
+        }
+        t.put('balance', t.get('balance') - msg.amount);
+        t.put(key, 'DEBITED');
+        return { status: 'OK' };
+      });
+    }
+
+    if (msg.type === 'credit') {
+      return yield ctx.db.tx((t) => {
+        const seen = t.get(key);
+        if (seen === 'CREDITED') return { status: 'OK' };
+        if (seen === 'REJECTED') return { status: 'CLOSED' };
+        if (t.get('closed')) {
+          t.put(key, 'REJECTED'); // tombstone: a later retry can never credit this id
+          return { status: 'CLOSED' };
+        }
+        t.put('balance', t.get('balance') + msg.amount);
+        t.put(key, 'CREDITED');
+        return { status: 'OK' };
+      });
+    }
+
+    if (msg.type === 'void') {
+      return yield ctx.db.tx((t) => {
+        const seen = t.get(key);
+        if (seen === 'DEBITED') {
+          t.put('balance', t.get('balance') + msg.amount);
+          t.put(key, 'VOIDED');
+        } else if (seen === undefined) {
+          t.put(key, 'VOIDED'); // tombstone: a late debit for this id must now fail
+        }
+        return { status: 'OK' };
+      });
+    }
+
+    return undefined;
+  },
+};
+return { app, bank };
+}
+
+function haiku2() {
+const BANK_ALICE = 'bankA';
+const BANK_BOB = 'bankB';
+
+// Re-send a bank call until some reply comes back. Every bank operation is
+// keyed by the payment id and cached, so a re-send after a lost reply is safe.
+function* callBank(ctx, server, body) {
+  for (;;) {
+    const reply = yield ctx.call(server, body, 250);
+    if (reply !== null && reply !== undefined) return reply;
+    yield ctx.sleep(50);
+  }
+}
+
+// Move a payment record forward only if it is still in state `from`.
+function* advance(ctx, id, from, to) {
+  yield ctx.db.tx((t) => {
+    const cur = t.get(`pay:${id}`);
+    if (cur !== undefined && cur.state === from) {
+      t.put(`pay:${id}`, { ...cur, state: to });
+    }
+  });
+}
+
+// State machine per payment (stored in the app db under pay:<id>):
+//   new -> debited -> paid                      (PAID)
+//   new -> failed                               (debit rejected, nothing moved)
+//   debited -> refunding -> failed              (credit rejected, Alice refunded)
+// Every step is idempotent, so several drivers (duplicate messages, restart
+// recovery) can run the same payment and still reach the same answer.
+function* settle(ctx, id) {
+  for (;;) {
+    const rec = yield ctx.db.get(`pay:${id}`);
+    if (rec === undefined) return 'FAILED';
+    if (rec.state === 'paid') return 'PAID';
+    if (rec.state === 'failed') return 'FAILED';
+
+    if (rec.state === 'new') {
+      const r = yield* callBank(ctx, BANK_ALICE, { type: 'debit', txId: id, amount: rec.amount });
+      yield* advance(ctx, id, 'new', r.ok ? 'debited' : 'failed');
+    } else if (rec.state === 'debited') {
+      const r = yield* callBank(ctx, BANK_BOB, { type: 'credit', txId: id, amount: rec.amount });
+      yield* advance(ctx, id, 'debited', r.ok ? 'paid' : 'refunding');
+    } else if (rec.state === 'refunding') {
+      yield* callBank(ctx, BANK_ALICE, { type: 'refund', txId: id, amount: rec.amount });
+      yield* advance(ctx, id, 'refunding', 'failed');
+    } else {
+      return 'FAILED';
+    }
+  }
+}
+
+const app = {
+  *onStart(ctx) {
+    // Resume every payment that was not finished before the restart.
+    const entries = yield ctx.db.scan('pay:');
+    for (const [, rec] of entries) {
+      if (rec.state !== 'paid' && rec.state !== 'failed') {
+        yield* settle(ctx, rec.id);
+      }
+    }
+  },
+
+  *onMessage(ctx, msg) {
+    if (msg.type !== 'pay') return undefined;
+    const id = msg.id;
+    const validAmount = Number.isInteger(msg.amount) && msg.amount > 0;
+
+    // Claim the payment once; a duplicate message with the same id changes nothing.
+    yield ctx.db.tx((t) => {
+      if (t.get(`pay:${id}`) === undefined) {
+        t.put(`pay:${id}`, { id, amount: msg.amount, state: validAmount ? 'new' : 'failed' });
+      }
+    });
+
+    const status = yield* settle(ctx, id);
+    return { status };
+  },
+};
+
+const bank = {
+  *onStart(ctx) {},
+
+  *onMessage(ctx, msg) {
+    const id = msg.txId;
+
+    switch (msg.type) {
+      case 'debit':
+        return yield ctx.db.tx((t) => {
+          const key = `op:debit:${id}`;
+          const done = t.get(key);
+          if (done !== undefined) return done;
+          let r;
+          const balance = t.get('balance');
+          if (t.get('closed') === true) {
+            r = { ok: false, reason: 'closed' };
+          } else if (balance < msg.amount) {
+            r = { ok: false, reason: 'insufficient' };
+          } else {
+            t.put('balance', balance - msg.amount);
+            r = { ok: true, amount: msg.amount };
+          }
+          t.put(key, r);
+          return r;
+        });
+
+      case 'credit':
+        return yield ctx.db.tx((t) => {
+          const key = `op:credit:${id}`;
+          const done = t.get(key);
+          if (done !== undefined) return done;
+          let r;
+          if (t.get('closed') === true) {
+            // A closed account is never credited. The refusal is recorded, so a
+            // later reopen cannot turn this payment into a credit.
+            r = { ok: false, reason: 'closed' };
+          } else {
+            t.put('balance', t.get('balance') + msg.amount);
+            r = { ok: true };
+          }
+          t.put(key, r);
+          return r;
+        });
+
+      case 'refund':
+        return yield ctx.db.tx((t) => {
+          const key = `op:refund:${id}`;
+          const done = t.get(key);
+          if (done !== undefined) return done;
+          let r;
+          const debit = t.get(`op:debit:${id}`);
+          if (debit !== undefined && debit.ok === true) {
+            // Returns money that left this account. Only once per payment.
+            t.put('balance', t.get('balance') + debit.amount);
+            r = { ok: true };
+          } else {
+            r = { ok: false, reason: 'nothing debited' };
+          }
+          t.put(key, r);
+          return r;
+        });
+
+      default:
+        return { ok: false, reason: 'unknown' };
+    }
+  },
+};
+return { app, bank };
+}
+
+function sonnet1() {
+// Saga driven by the app: debit at bankA, credit at bankB, refund at bankA if the credit is refused.
+// Every bank operation runs at most once per payment id, so it is safe to repeat it forever.
+// The app never guesses after a timeout: it retries until the bank says what really happened.
+
+// Repeats a bank operation until a reply arrives.
+function* ask(ctx, server, body) {
+  while (true) {
+    const reply = yield ctx.call(server, body);
+    if (reply) return reply;
+    yield ctx.sleep(100);
+  }
+}
+
+// Takes a recorded payment to its final state and returns 'PAID' or 'FAILED'.
+function* settle(ctx, id) {
+  const key = 'pay:' + id;
+  const running = (ctx.mem.running ??= new Set());
+
+  // Only one handler drives a given payment; duplicates wait for it.
+  while (running.has(id)) yield ctx.sleep(50);
+  running.add(id);
+
+  const { amount, status } = yield ctx.db.get(key);
+  let result = status;
+
+  if (result === 'PENDING') {
+    result = 'FAILED';
+    const debit = yield* ask(ctx, 'bankA', { type: 'debit', id, amount });
+    if (debit.ok) {
+      const credit = yield* ask(ctx, 'bankB', { type: 'credit', id, amount });
+      if (credit.ok) result = 'PAID';
+      else yield* ask(ctx, 'bankA', { type: 'refund', id, amount });
+    }
+    yield ctx.db.put(key, { amount, status: result });
+  }
+
+  running.delete(id);
+  return result;
+}
+
+const app = {
+  // Finish interrupted payments, even if the phone never comes back.
+  *onStart(ctx) {
+    const payments = yield ctx.db.scan('pay:');
+    for (const [key, payment] of payments) {
+      if (payment.status === 'PENDING') yield* settle(ctx, key.slice('pay:'.length));
+    }
+  },
+
+  *onMessage(ctx, msg) {
+    if (msg.type !== 'pay') return undefined;
+    const { id, amount } = msg;
+
+    // Record the intent before touching any money. A resend keeps the original record.
+    yield ctx.db.tx((t) => {
+      const key = 'pay:' + id;
+      if (t.get(key) === undefined) {
+        const valid = Number.isInteger(amount) && amount > 0;
+        t.put(key, { amount, status: valid ? 'PENDING' : 'FAILED' });
+      }
+    });
+
+    return { status: yield* settle(ctx, id) };
+  },
+};
+
+const bank = {
+  *onStart() {},
+
+  *onMessage(ctx, msg) {
+    const { type, id, amount } = msg;
+    if (type !== 'debit' && type !== 'credit' && type !== 'refund') return undefined;
+
+    // The decision and the balance change commit together, and the decision is permanent.
+    return yield ctx.db.tx((t) => {
+      const key = 'op:' + type + ':' + id;
+      const previous = t.get(key);
+      if (previous !== undefined) return previous;
+
+      const balance = t.get('balance');
+      let ok = true;
+      if (type === 'debit') ok = balance >= amount;
+      else if (type === 'credit') ok = !t.get('closed');
+      // A refund always succeeds: it returns money already taken from this account.
+
+      if (ok) t.put('balance', type === 'debit' ? balance - amount : balance + amount);
+      const outcome = { ok };
+      t.put(key, outcome);
+      return outcome;
+    });
+  },
+};
+return { app, bank };
+}
+
+function sonnet2() {
+const key = (id) => 'pay:' + id;
+
+// Repeat a bank request until it answers. Every bank operation is idempotent, so resending is safe.
+function* ask(ctx, server, body) {
+  let wait = 50;
+  for (;;) {
+    const reply = yield ctx.call(server, body);
+    if (reply) return reply;
+    yield ctx.sleep(wait);
+    wait = Math.min(wait * 2, 1000);
+  }
+}
+
+// Move one stored payment forward until it has a final status.
+// Stages: debit -> credit -> (refund if the credit was refused) -> done.
+function* drive(ctx, id) {
+  const busy = (ctx.mem.busy ??= new Set());
+  // Another handler is already working on it; the phone will ask again.
+  if (busy.has(id)) return undefined;
+  busy.add(id);
+  try {
+    const p = yield ctx.db.get(key(id));
+    while (p.stage !== 'done') {
+      const body = { type: p.stage, id, amount: p.amount };
+      const reply = yield* ask(ctx, p.stage === 'credit' ? 'bankB' : 'bankA', body);
+      if (p.stage === 'debit') {
+        if (reply.ok) p.stage = 'credit';
+        else Object.assign(p, { stage: 'done', status: 'FAILED' });
+      } else if (p.stage === 'credit') {
+        if (reply.ok) Object.assign(p, { stage: 'done', status: 'PAID' });
+        else p.stage = 'refund';
+      } else {
+        Object.assign(p, { stage: 'done', status: 'FAILED' });
+      }
+      // Saved before the next step. If we crash first, the same request is repeated harmlessly.
+      yield ctx.db.put(key(id), p);
+    }
+    return { status: p.status };
+  } finally {
+    busy.delete(id);
+  }
+}
+
+const app = {
+  *onStart(ctx) {
+    // Finish interrupted payments, even if the phone never comes back.
+    const rows = yield ctx.db.scan('pay:');
+    for (const [k, p] of rows) {
+      if (p.stage !== 'done') yield* drive(ctx, k.slice('pay:'.length));
+    }
+  },
+
+  *onMessage(ctx, msg) {
+    if (msg.type !== 'pay') return undefined;
+    const { id, amount } = msg;
+    // Record the intent before any money moves. A resend keeps the existing record.
+    yield ctx.db.tx((t) => {
+      if (t.get(key(id)) !== undefined) return;
+      const valid = Number.isSafeInteger(amount) && amount > 0;
+      t.put(key(id), valid
+        ? { amount, stage: 'debit' }
+        : { amount, stage: 'done', status: 'FAILED' });
+    });
+    return yield* drive(ctx, id);
+  },
+};
+
+const bank = {
+  *onStart() {},
+
+  *onMessage(ctx, msg) {
+    const { type, id, amount } = msg;
+    if (type !== 'debit' && type !== 'credit' && type !== 'refund') return undefined;
+    // The balance change and the record of its outcome commit together, so each
+    // operation takes effect at most once and always gives the same answer.
+    return yield ctx.db.tx((t) => {
+      const opKey = `op:${type}:${id}`;
+      const done = t.get(opKey);
+      if (done !== undefined) return done;
+
+      const balance = t.get('balance');
+      let ok = true;
+      if (type === 'debit') ok = balance >= amount;
+      else if (type === 'credit') ok = !t.get('closed');
+      // A refund returns money already taken, so it is always applied.
+
+      if (ok) t.put('balance', type === 'debit' ? balance - amount : balance + amount);
+      const result = { ok };
+      t.put(opKey, result);
+      return result;
+    });
+  },
+};
+return { app, bank };
+}
+
+function opus1() {
+// How it works
+// ------------
+// The app records each payment durably, then walks it through a small state machine:
+//
+//   DEBIT --ok--> CREDIT --ok--> PAID
+//     |             |
+//   refused       refused (account closed)
+//     v             v
+//   FAILED <--ok-- REFUND
+//
+// - No reply from a bank means "unknown", never "failed": the app repeats the same request
+//   until it gets a definite answer.
+// - A bank records the outcome of each operation in the same transaction as the balance
+//   change, so a repeated or late request gets the original outcome and moves no money.
+
+const STEPS = {
+  DEBIT: { server: 'bankA', type: 'debit', ok: 'CREDIT', refused: 'FAILED' },
+  CREDIT: { server: 'bankB', type: 'credit', ok: 'PAID', refused: 'REFUND' },
+  REFUND: { server: 'bankA', type: 'refund', ok: 'FAILED', refused: 'REFUND' }, // never refused
+};
+
+const RETRY_DELAY_MS = 100;
+const POLL_MS = 50;
+const PHONE_RESEND_MS = 1000;
+
+const isFinal = (state) => state === 'PAID' || state === 'FAILED';
+
+// Wait longer on each retry, in case the network is slow rather than broken.
+const timeoutFor = (tries) => Math.min(250 * 2 ** tries, 2000);
+
+// Tries the payment's current step once and returns the state it is in afterwards.
+// Safe to run concurrently for the same payment: the banks deduplicate, and the state
+// only moves if nobody else has moved it in the meantime.
+function* advance(ctx, key, timeoutMs) {
+  const payment = yield ctx.db.get(key);
+  const step = STEPS[payment.state];
+  if (!step) return payment.state;
+
+  const reply = yield ctx.call(
+    step.server,
+    { type: step.type, id: payment.id, amount: payment.amount },
+    timeoutMs,
+  );
+  if (typeof reply?.ok !== 'boolean') return payment.state; // outcome unknown: ask again
+
+  const next = reply.ok ? step.ok : step.refused;
+  return yield ctx.db.tx((t) => {
+    const current = t.get(key);
+    if (current.state !== payment.state) return current.state;
+    t.put(key, { ...current, state: next });
+    return next;
+  });
+}
+
+// Drives one payment until it is PAID or FAILED, however long that takes.
+function* settle(ctx, key) {
+  let state;
+  let tries = 0;
+  while (true) {
+    const next = yield* advance(ctx, key, timeoutFor(tries));
+    if (isFinal(next)) return next;
+    tries = next === state ? tries + 1 : 0;
+    state = next;
+    if (tries > 0) yield ctx.sleep(RETRY_DELAY_MS);
+  }
+}
+
+// Waits for another handler to finish the payment. Gives up once the phone will have sent
+// its next message, so that waiting handlers do not pile up during a long outage.
+function* waitForResult(ctx, key) {
+  const deadline = ctx.now + PHONE_RESEND_MS;
+  while (ctx.now < deadline) {
+    yield ctx.sleep(POLL_MS);
+    const { state } = yield ctx.db.get(key);
+    if (isFinal(state)) return state;
+  }
+  return undefined;
+}
+
+const app = {
+  // Finish payments that a restart interrupted; the phone may never ask about them again.
+  // One attempt per payment per round, so a stuck payment does not hold up the others.
+  *onStart(ctx) {
+    const saved = yield ctx.db.scan('pay:');
+    let pending = saved.filter(([, p]) => !isFinal(p.state)).map(([key]) => key);
+
+    for (let tries = 0; pending.length > 0; tries++) {
+      const unfinished = [];
+      for (const key of pending) {
+        const state = yield* advance(ctx, key, timeoutFor(tries));
+        if (!isFinal(state)) unfinished.push(key);
+      }
+      pending = unfinished;
+      if (pending.length > 0) yield ctx.sleep(RETRY_DELAY_MS);
+    }
+  },
+
+  *onMessage(ctx, msg) {
+    if (msg.type !== 'pay') return undefined;
+    const key = `pay:${msg.id}`;
+
+    // Save the payment before any money moves. A resend finds the existing record.
+    const payment = yield ctx.db.tx((t) => {
+      const existing = t.get(key);
+      if (existing) return existing;
+      const valid = Number.isSafeInteger(msg.amount) && msg.amount > 0;
+      const created = { id: msg.id, amount: msg.amount, state: valid ? 'DEBIT' : 'FAILED' };
+      t.put(key, created);
+      return created;
+    });
+    if (isFinal(payment.state)) return { status: payment.state };
+
+    // Another handler is already driving this payment.
+    if (ctx.mem[key]) {
+      const status = yield* waitForResult(ctx, key);
+      return status ? { status } : undefined;
+    }
+
+    ctx.mem[key] = true;
+    try {
+      const status = yield* settle(ctx, key);
+      return { status };
+    } finally {
+      delete ctx.mem[key];
+    }
+  },
+};
+
+// Each operation changes the balance and returns true, or returns false to refuse.
+const OPERATIONS = {
+  debit(t, amount) {
+    const balance = t.get('balance');
+    if (t.get('closed') || balance < amount) return false;
+    t.put('balance', balance - amount);
+    return true;
+  },
+  credit(t, amount) {
+    if (t.get('closed')) return false;
+    t.put('balance', t.get('balance') + amount);
+    return true;
+  },
+  // Gives back a debit. The app sends this only after the debit was confirmed.
+  refund(t, amount) {
+    t.put('balance', t.get('balance') + amount);
+    return true;
+  },
+};
+
+const bank = {
+  *onMessage(ctx, msg) {
+    if (!Object.hasOwn(OPERATIONS, msg.type)) return undefined;
+    const key = `op:${msg.type}:${msg.id}`;
+
+    // Refusals are recorded too: once the app has been told "no", a late copy of the
+    // request must not succeed, even if the account has changed since.
+    return yield ctx.db.tx((t) => {
+      const previous = t.get(key);
+      if (previous) return previous;
+      const outcome = { ok: OPERATIONS[msg.type](t, msg.amount) };
+      t.put(key, outcome);
+      return outcome;
+    });
+  },
+};
+return { app, bank };
+}
+
+function opus2() {
+// How it works
+// - The app writes each payment to its database before contacting a bank, then moves it through
+//   DEBIT -> CREDIT -> PAID, or on refusal DEBIT -> FAILED / CREDIT -> REFUND -> FAILED.
+// - No reply from a bank means "unknown", never "no". The app repeats the same step until the bank
+//   answers, so it never guesses an outcome.
+// - Each bank stores its decision for every (step, payment id) in the same transaction as the
+//   balance change. Repeated or late messages get the first decision back and change nothing.
+
+const payKey = (id) => `pay:${id}`;
+const isFinal = (state) => state === 'PAID' || state === 'FAILED';
+
+// For each unfinished state: who to ask, what to ask, and where each answer leads.
+const STEPS = {
+  DEBIT: { server: 'bankA', type: 'debit', yes: 'CREDIT', no: 'FAILED' },
+  CREDIT: { server: 'bankB', type: 'credit', yes: 'PAID', no: 'REFUND' },
+  REFUND: { server: 'bankA', type: 'refund', yes: 'FAILED', no: 'REFUND' },
+};
+
+// Moves one payment as far as it will go. Returns true once it is final, or false if a bank did
+// not answer. Safe to run twice at once for the same payment: banks repeat their first decision,
+// and the state only changes if it is still the one this step started from.
+function* advance(ctx, id, timeoutMs) {
+  for (;;) {
+    const payment = yield ctx.db.get(payKey(id));
+    if (isFinal(payment.state)) return true;
+
+    const step = STEPS[payment.state];
+    const reply = yield ctx.call(
+      step.server,
+      { type: step.type, id, amount: payment.amount },
+      timeoutMs,
+    );
+    if (!reply || typeof reply.ok !== 'boolean') return false;
+
+    yield ctx.db.tx((t) => {
+      const current = t.get(payKey(id));
+      if (current.state === payment.state) {
+        t.put(payKey(id), { ...current, state: reply.ok ? step.yes : step.no });
+      }
+    });
+  }
+}
+
+// Keeps going until every listed payment is final. Takes them in rounds so that one stuck payment
+// does not hold up the others, and waits longer for replies if the banks are slow.
+function* settle(ctx, ids) {
+  let open = ids;
+  let timeoutMs = 250;
+  while (open.length > 0) {
+    const stillOpen = [];
+    for (const id of open) {
+      if (!(yield* advance(ctx, id, timeoutMs))) stillOpen.push(id);
+    }
+    open = stillOpen;
+    timeoutMs = Math.min(timeoutMs * 2, 1000);
+    if (open.length > 0) yield ctx.sleep(100);
+  }
+}
+
+const app = {
+  // The phone may never come back, so finish whatever a crash interrupted without waiting for it.
+  *onStart(ctx) {
+    const rows = yield ctx.db.scan('pay:');
+    const unfinished = rows
+      .map(([, payment]) => payment)
+      .filter((payment) => !isFinal(payment.state))
+      .map((payment) => payment.id);
+    yield* settle(ctx, unfinished);
+  },
+
+  *onMessage(ctx, msg) {
+    if (msg.type !== 'pay') return undefined;
+    const { id, amount } = msg;
+    const key = payKey(id);
+
+    // The first message with this id creates the payment; repeats find the existing one.
+    let payment = yield ctx.db.tx((t) => {
+      const existing = t.get(key);
+      if (existing) return existing;
+      const valid = Number.isSafeInteger(amount) && amount > 0;
+      const created = { id, amount, state: valid ? 'DEBIT' : 'FAILED' };
+      t.put(key, created);
+      return created;
+    });
+
+    if (!isFinal(payment.state)) {
+      const activeKey = `active:${id}`;
+      if (!ctx.mem[activeKey]) {
+        // This handler sees the payment through, however long that takes.
+        ctx.mem[activeKey] = true;
+        try {
+          yield* settle(ctx, [id]);
+        } finally {
+          delete ctx.mem[activeKey];
+        }
+        payment = yield ctx.db.get(key);
+      } else {
+        // Another handler is on it. Wait about as long as the phone does before it asks again.
+        for (let i = 0; i < 20 && !isFinal(payment.state); i++) {
+          yield ctx.sleep(50);
+          payment = yield ctx.db.get(key);
+        }
+      }
+    }
+
+    // Never answer before the outcome is certain; the phone will ask again.
+    return isFinal(payment.state) ? { status: payment.state } : undefined;
+  },
+};
+
+// Each operation runs inside a transaction and returns whether the bank accepted it.
+const BANK_OPS = {
+  debit(t, { amount }) {
+    const balance = t.get('balance');
+    if (t.get('closed') || balance < amount) return false;
+    t.put('balance', balance - amount);
+    return true;
+  },
+
+  credit(t, { amount }) {
+    if (t.get('closed')) return false;
+    t.put('balance', t.get('balance') + amount);
+    return true;
+  },
+
+  // Undoes a debit this bank made. It works even if the account has closed since then, because
+  // the money must go back where it came from.
+  refund(t, { id }) {
+    const debit = t.get(`debit:${id}`);
+    if (debit?.ok) t.put('balance', t.get('balance') + debit.amount);
+    return true;
+  },
+};
+
+const bank = {
+  *onMessage(ctx, msg) {
+    const { type, id, amount } = msg;
+    if (!Object.hasOwn(BANK_OPS, type)) return undefined;
+
+    const ok = yield ctx.db.tx((t) => {
+      const key = `${type}:${id}`;
+      const earlier = t.get(key);
+      if (earlier) return earlier.ok;
+      // Refusals are stored too, so a late duplicate cannot succeed after the app has moved on.
+      const accepted = BANK_OPS[type](t, { id, amount });
+      t.put(key, { ok: accepted, amount });
+      return accepted;
+    });
+    return { ok };
+  },
+};
+return { app, bank };
+}
+
+const written = (id, name, make) => ({
+  id, name, flaw: null, ...make(),
+  idea: 'One unedited answer to the brief in ai/SPEC.md.',
+  source: make.toString().split('\n').slice(1, -2).join('\n'),
+});
+const AI_DESIGNS = [
+  written('haiku1', 'Claude Haiku, try 1', haiku1),
+  written('haiku2', 'Claude Haiku, try 2', haiku2),
+  written('sonnet1', 'Claude Sonnet, try 1', sonnet1),
+  written('sonnet2', 'Claude Sonnet, try 2', sonnet2),
+  written('opus1', 'Claude Opus, try 1', opus1),
+  written('opus2', 'Claude Opus, try 2', opus2),
+];
+const AI_NOTE = `<h2>About the AI-written versions</h2>
+<p>On 25 December 2026, Claude Haiku 5.5, Sonnet 5.6 and Opus 5.6 each answered the same brief twice, without seeing this simulator. The brief described retries, restarts and a phone that may never come back. It did not say that messages can be repeated or arrive late. Five of the six answers were never broken here.</p>
+<p>“Claude Haiku, try 1” can lose ₹500 when a reply goes missing and the phone is off. It gives up after one unanswered call and relies on a background loop to finish the job. Here that loop starts only after a restart, which the brief implied but did not spell out. If it also ran when the server first started, this version would pass too. Six answers are far too few to rank the models.</p>`;
+
+
+const DUP = [20, 300, 1500], LATE = [300, 1500];
+
+// Every single fault worth trying against one run: each message lost, repeated or late, and
+// each server crashed just before and just after everything it did.
+function faultsFor(run) {
+  const out = [];
+  for (const { m, from, to } of run.messages) {
+    if (from === to) continue; // never on the network
+    out.push({ type: 'drop', m });
+    for (const d of DUP) out.push({ type: 'dup', m, d });
+    for (const d of LATE) out.push({ type: 'delay', m, d });
+  }
+  for (const node of [...SERVERS, 'phone']) {
+    const at = new Set();
+    for (const t of run.times[node]) { if (t > 0) at.add(t - 1); at.add(t + 1); }
+    for (const t of [...at].sort((x, y) => x - y)) out.push({ type: 'crash', node, at: t });
+  }
+  return out;
+}
+
+function* everyRun(design, depth) {
+  for (const scene of SCENES) {
+    const base = simulate(design, { scene }), seen = new Set();
+    if (depth === 0) { yield { faults: [], run: base }; continue; }
+    for (const f of faultsFor(base)) {
+      const run = simulate(design, { scene, faults: [f] });
+      if (depth === 1) { yield { faults: [f], run }; continue; }
+      for (const g of faultsFor(run)) {
+        const faults = [f, g], pair = faults.map(faultText).sort().join();
+        if (faultText(f) === faultText(g) || seen.has(pair)) continue; // each pair once, in either order
+        seen.add(pair);
+        yield { faults, run: simulate(design, { scene, faults }) };
+      }
+    }
+  }
+}
+
+// Fewest faults that break a design. Prefers wrong money over a wrong or missing answer,
+// then a case where all is in order, then the shortest run.
+function findBreak(design, maxDepth = 2) {
+  for (let depth = 0; depth <= maxDepth; depth++) {
+    let best = null, bestScore = Infinity;
+    for (const { faults, run } of everyRun(design, depth)) {
+      if (run.verdict === 'safe') continue;
+      const score = (MONEY_WRONG.has(run.verdict) ? 0 : 1e6) + (run.scene === 'normal' ? 0 : 1e5) + run.end;
+      if (score < bestScore) { best = { faults, scene: run.scene, verdict: run.verdict }; bestScore = score; }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
+function random(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function randomCase(seed) {
+  const r = random(seed), pick = (n) => Math.floor(r() * n), faults = [];
+  for (let n = 1 + pick(6); n > 0; n--) {
+    const kind = pick(4);
+    if (kind === 0) faults.push({ type: 'drop', m: 1 + pick(18) });
+    if (kind === 1) faults.push({ type: 'dup', m: 1 + pick(18), d: 1 + pick(2000) });
+    if (kind === 2) faults.push({ type: 'delay', m: 1 + pick(18), d: 1 + pick(2500) });
+    if (kind === 3) faults.push({ type: 'crash', node: ['app', 'bankA', 'bankB', 'phone'][pick(4)], at: pick(2500) });
+  }
+  return { scene: ['normal', 'normal', 'normal', 'closed', 'poor'][pick(5)], faults };
+}
+
+// Drop faults one at a time while the run still ends the same bad way.
+function shrink(design, { faults, scene }) {
+  const { verdict } = simulate(design, { faults, scene });
+  let kept = faults, again = true;
+  while (again) {
+    again = false;
+    for (let i = 0; i < kept.length; i++) {
+      const fewer = kept.filter((_, j) => j !== i);
+      if (simulate(design, { faults: fewer, scene }).verdict === verdict) { kept = fewer; again = true; break; }
+    }
+  }
+  return { faults: kept, scene, verdict };
+}
+
+const faultText = (x) => (x.type === 'crash' ? `crash.${x.node}.${x.at}` : x.type === 'drop' ? `drop.${x.m}` : `${x.type}.${x.m}.${x.d}`);
+function toLink(designId, { faults, scene }) {
+  const f = faults.map(faultText);
+  return `#d=${designId}${scene === 'normal' ? '' : `&case=${scene}`}${f.length ? `&f=${f.join(',')}` : ''}`;
+}
+function fromLink(hash) {
+  const p = new URLSearchParams(hash.replace(/^#/, ''));
+  const whole = (v, max) => (/^\d{1,5}$/.test(v || '') && +v <= max ? +v : null);
+  const faults = [];
+  for (const part of (p.get('f') || '').split(',').slice(0, 12)) {
+    const [type, x, y] = part.split('.');
+    if (type === 'crash' && [...SERVERS, 'phone'].includes(x) && whole(y, 5000) !== null) faults.push({ type, node: x, at: +y });
+    else if (type === 'drop' && whole(x, 999)) faults.push({ type, m: +x });
+    else if ((type === 'dup' || type === 'delay') && whole(x, 999) && whole(y, 5000)) faults.push({ type, m: +x, d: +y });
+  }
+  return { design: p.get('d'), scene: SCENES.includes(p.get('case')) ? p.get('case') : 'normal', faults };
+}
+
+
+const rupees = (n) => (Number.isFinite(n) ? '₹' + n.toLocaleString('en-IN') : '₹?');
+const PLACES = { phone: 'Alice’s phone', app: 'Payment app', bankA: 'Alice’s bank', bankB: 'Bob’s bank' };
+
+function messageName({ body, to, reply }) {
+  const b = body && typeof body === 'object' ? body : {};
+  if (reply) {
+    if (b.status) return { PAID: 'Paid', FAILED: 'Failed', OK: 'Done', CLOSED: 'Refused' }[b.status] || String(b.status).toLowerCase();
+    if ('found' in b) return b.found ? 'It arrived' : 'Not here';
+    return b.ok === true ? 'Done' : b.ok === false ? 'Refused' : 'Reply';
+  }
+  if (b.type === 'pay') return 'Pay ₹500';
+  if (b.type === 'debit') return 'Take ₹500';
+  if (b.type === 'credit') return to === 'bankA' ? 'Refund ₹500' : 'Give ₹500';
+  const known = { refund: 'Refund ₹500', void: 'Refund ₹500', hold: 'Hold ₹500', capture: 'Take ₹500', release: 'Let go of ₹500', status: 'Did it arrive?', cancel: 'Cancel it', later: 'Finish later' };
+  if (known[b.type]) return known[b.type];
+  return String(b.type || 'Request').toLowerCase().slice(0, 18);
+}
+
+function faultName(f, run) {
+  if (f.type === 'crash') return f.node === 'phone' ? `Alice’s phone goes off at ${f.at} ms` : `${PLACES[f.node]} crashes at ${f.at} ms`;
+  const msg = run.messages[f.m - 1], what = msg ? `“${messageName(msg)}” to ${PLACES[msg.to]}` : `Message ${f.m} (not sent in this run)`;
+  if (f.type === 'drop') return `${what} is lost`;
+  if (f.type === 'dup') return `${what} arrives again ${f.d} ms later`;
+  return `${what} is ${f.d} ms late`;
+}
+
+function verdictText(run) {
+  const left = run.startA - run.a, arrived = run.b - RULES.start, gap = rupees(Math.abs(left - arrived));
+  const paid = left === 0 ? 'Alice paid nothing' : left < 0 ? `Alice gained ${rupees(-left)}` : `Alice paid ${rupees(left)}`;
+  const got = arrived === 0 ? 'Bob received nothing' : `Bob received ${rupees(arrived)}`;
+  switch (run.verdict) {
+    case 'lost': return [`${gap} is gone.`, `${paid}. ${got}.`];
+    case 'created': return [`${gap} came from nowhere.`, `${paid}. ${got}.`];
+    case 'repeated': return left < 0 ? ['Money moved the wrong way.', `${paid}.`] : [`Alice was charged ${rupees(left)} for a ₹500 payment.`, 'The books balance, so a totals check would miss this.'];
+    case 'overdrawn': return ['Alice’s account is overdrawn.', `She had ${rupees(run.startA)} and the bank took ${rupees(left)}.`];
+    case 'forced': return ['Money landed in a closed account.', `${paid}. ${got}.`];
+    case 'corrupt': return ['A balance is no longer a number.', 'The bank’s record is damaged.'];
+    case 'lied': return ['Alice was told the wrong thing.', left ? 'The app said it failed, but the money moved.' : 'The app said it was paid, but nothing moved.'];
+    case 'silent': return ['Alice never got an answer.', left ? 'The money moved, but the app never said so.' : 'Nothing moved, and the app never said so.'];
+    default:
+      if (run.answer === null) return ['Safe.', left ? 'The phone is off, but the ₹500 still arrived once.' : 'The phone is off and no money moved.'];
+      return ['Safe.', left ? '₹500 moved once, and Alice was told it was paid.' : 'Nothing moved, and Alice was told it failed.'];
+  }
+}
+const isBad = (run) => run.verdict !== 'safe';
+const isMoneyBad = (run) => MONEY_WRONG.has(run.verdict);
+
+// Written by bench.mjs
+const RESULTS = {
+ "hopeful": {
+  "storms": 200000,
+  "stormsBroken": 68636,
+  "first5000": 1690,
+  "one": {
+   "tried": 163,
+   "broken": 62,
+   "kinds": {
+    "repeated": 8,
+    "lost": 42,
+    "created": 6,
+    "lied": 6
+   }
+  },
+  "two": {
+   "tried": 7272,
+   "broken": 3998,
+   "kinds": {
+    "repeated": 490,
+    "lost": 3008,
+    "created": 326,
+    "lied": 174
+   }
+  },
+  "fewest": 1,
+  "verdict": "lost",
+  "link": "#d=hopeful&f=dup.2.20"
+ },
+ "stubborn": {
+  "storms": 200000,
+  "stormsBroken": 64499,
+  "first5000": 1589,
+  "one": {
+   "tried": 163,
+   "broken": 50,
+   "kinds": {
+    "repeated": 8,
+    "lost": 24,
+    "created": 18
+   }
+  },
+  "two": {
+   "tried": 8464,
+   "broken": 4208,
+   "kinds": {
+    "repeated": 617,
+    "lost": 2266,
+    "created": 1325
+   }
+  },
+  "fewest": 1,
+  "verdict": "lost",
+  "link": "#d=stubborn&f=dup.2.20"
+ },
+ "earlyyes": {
+  "storms": 200000,
+  "stormsBroken": 38424,
+  "first5000": 978,
+  "one": {
+   "tried": 186,
+   "broken": 84,
+   "kinds": {
+    "lied": 84
+   }
+  },
+  "two": {
+   "tried": 11576,
+   "broken": 6248,
+   "kinds": {
+    "lost": 32,
+    "lied": 6216
+   }
+  },
+  "fewest": 0,
+  "verdict": "lied",
+  "link": "#d=earlyyes&case=closed"
+ },
+ "bobfirst": {
+  "storms": 200000,
+  "stormsBroken": 39741,
+  "first5000": 1026,
+  "one": {
+   "tried": 146,
+   "broken": 55,
+   "kinds": {
+    "created": 55
+   }
+  },
+  "two": {
+   "tried": 6632,
+   "broken": 2693,
+   "kinds": {
+    "created": 2693
+   }
+  },
+  "fewest": 0,
+  "verdict": "created",
+  "link": "#d=bobfirst&case=poor"
+ },
+ "freshkeys": {
+  "storms": 200000,
+  "stormsBroken": 55000,
+  "first5000": 1337,
+  "one": {
+   "tried": 165,
+   "broken": 38,
+   "kinds": {
+    "repeated": 8,
+    "lost": 18,
+    "created": 12
+   }
+  },
+  "two": {
+   "tried": 8669,
+   "broken": 3630,
+   "kinds": {
+    "repeated": 664,
+    "lost": 1976,
+    "created": 990
+   }
+  },
+  "fewest": 1,
+  "verdict": "repeated",
+  "link": "#d=freshkeys&f=dup.1.20"
+ },
+ "cachekeys": {
+  "storms": 200000,
+  "stormsBroken": 7493,
+  "first5000": 179,
+  "one": {
+   "tried": 163,
+   "broken": 9,
+   "kinds": {
+    "repeated": 1,
+    "lost": 4,
+    "created": 4
+   }
+  },
+  "two": {
+   "tried": 8218,
+   "broken": 1033,
+   "kinds": {
+    "repeated": 70,
+    "lost": 651,
+    "created": 312
+   }
+  },
+  "fewest": 1,
+  "verdict": "lost",
+  "link": "#d=cachekeys&f=dup.2.20"
+ },
+ "twostep": {
+  "storms": 200000,
+  "stormsBroken": 2502,
+  "first5000": 69,
+  "one": {
+   "tried": 173,
+   "broken": 12,
+   "kinds": {
+    "lost": 6,
+    "created": 6
+   }
+  },
+  "two": {
+   "tried": 9546,
+   "broken": 1179,
+   "kinds": {
+    "lost": 621,
+    "created": 543,
+    "repeated": 15
+   }
+  },
+  "fewest": 1,
+  "verdict": "lost",
+  "link": "#d=twostep&f=delay.2.300"
+ },
+ "expiring": {
+  "storms": 200000,
+  "stormsBroken": 34569,
+  "first5000": 847,
+  "one": {
+   "tried": 165,
+   "broken": 19,
+   "kinds": {
+    "repeated": 5,
+    "lost": 10,
+    "created": 4
+   }
+  },
+  "two": {
+   "tried": 8631,
+   "broken": 2475,
+   "kinds": {
+    "repeated": 433,
+    "lost": 1738,
+    "created": 304
+   }
+  },
+  "fewest": 1,
+  "verdict": "repeated",
+  "link": "#d=expiring&f=drop.6"
+ },
+ "hold": {
+  "storms": 200000,
+  "stormsBroken": 41399,
+  "first5000": 1010,
+  "one": {
+   "tried": 183,
+   "broken": 25,
+   "kinds": {
+    "created": 25
+   }
+  },
+  "two": {
+   "tried": 10457,
+   "broken": 2317,
+   "kinds": {
+    "created": 2317
+   }
+  },
+  "fewest": 1,
+  "verdict": "created",
+  "link": "#d=hold&f=drop.3"
+ },
+ "refund": {
+  "storms": 200000,
+  "stormsBroken": 19245,
+  "first5000": 485,
+  "one": {
+   "tried": 165,
+   "broken": 6,
+   "kinds": {
+    "created": 6
+   }
+  },
+  "two": {
+   "tried": 8433,
+   "broken": 542,
+   "kinds": {
+    "created": 518,
+    "lost": 24
+   }
+  },
+  "fewest": 1,
+  "verdict": "created",
+  "link": "#d=refund&f=drop.5"
+ },
+ "checkrefund": {
+  "storms": 200000,
+  "stormsBroken": 6508,
+  "first5000": 158,
+  "one": {
+   "tried": 165,
+   "broken": 2,
+   "kinds": {
+    "created": 2
+   }
+  },
+  "two": {
+   "tried": 8687,
+   "broken": 229,
+   "kinds": {
+    "created": 205,
+    "lost": 24
+   }
+  },
+  "fewest": 1,
+  "verdict": "created",
+  "link": "#d=checkrefund&f=delay.4.300"
+ },
+ "samekeys": {
+  "storms": 200000,
+  "stormsBroken": 254,
+  "first5000": 12,
+  "one": {
+   "tried": 165,
+   "broken": 0,
+   "kinds": {}
+  },
+  "two": {
+   "tried": 8581,
+   "broken": 24,
+   "kinds": {
+    "lost": 24
+   }
+  },
+  "fewest": 2,
+  "verdict": "lost",
+  "link": "#d=samekeys&f=crash.app.41,crash.phone.1"
+ },
+ "noteafter": {
+  "storms": 200000,
+  "stormsBroken": 210,
+  "first5000": 10,
+  "one": {
+   "tried": 180,
+   "broken": 0,
+   "kinds": {}
+  },
+  "two": {
+   "tried": 11434,
+   "broken": 32,
+   "kinds": {
+    "lost": 32
+   }
+  },
+  "fewest": 2,
+  "verdict": "lost",
+  "link": "#d=noteafter&f=crash.app.41,crash.phone.1"
+ },
+ "cancel": {
+  "storms": 200000,
+  "stormsBroken": 0,
+  "first5000": 0,
+  "one": {
+   "tried": 192,
+   "broken": 0,
+   "kinds": {}
+  },
+  "two": {
+   "tried": 11320,
+   "broken": 0,
+   "kinds": {}
+  },
+  "fewest": null,
+  "verdict": null,
+  "link": null
+ },
+ "journal": {
+  "storms": 200000,
+  "stormsBroken": 0,
+  "first5000": 0,
+  "one": {
+   "tried": 192,
+   "broken": 0,
+   "kinds": {}
+  },
+  "two": {
+   "tried": 11198,
+   "broken": 0,
+   "kinds": {}
+  },
+  "fewest": null,
+  "verdict": null,
+  "link": null
+ },
+ "haiku1": {
+  "storms": 200000,
+  "stormsBroken": 3007,
+  "first5000": 74,
+  "one": {
+   "tried": 183,
+   "broken": 0,
+   "kinds": {}
+  },
+  "two": {
+   "tried": 11438,
+   "broken": 124,
+   "kinds": {
+    "lost": 124
+   }
+  },
+  "fewest": 2,
+  "verdict": "lost",
+  "link": "#d=haiku1&f=drop.3,crash.phone.1"
+ },
+ "haiku2": {
+  "storms": 200000,
+  "stormsBroken": 0,
+  "first5000": 0,
+  "one": {
+   "tried": 201,
+   "broken": 0,
+   "kinds": {}
+  },
+  "two": {
+   "tried": 12251,
+   "broken": 0,
+   "kinds": {}
+  },
+  "fewest": null,
+  "verdict": null,
+  "link": null
+ },
+ "sonnet1": {
+  "storms": 200000,
+  "stormsBroken": 0,
+  "first5000": 0,
+  "one": {
+   "tried": 186,
+   "broken": 0,
+   "kinds": {}
+  },
+  "two": {
+   "tried": 10348,
+   "broken": 0,
+   "kinds": {}
+  },
+  "fewest": null,
+  "verdict": null,
+  "link": null
+ },
+ "sonnet2": {
+  "storms": 200000,
+  "stormsBroken": 0,
+  "first5000": 0,
+  "one": {
+   "tried": 195,
+   "broken": 0,
+   "kinds": {}
+  },
+  "two": {
+   "tried": 11325,
+   "broken": 0,
+   "kinds": {}
+  },
+  "fewest": null,
+  "verdict": null,
+  "link": null
+ },
+ "opus1": {
+  "storms": 200000,
+  "stormsBroken": 0,
+  "first5000": 0,
+  "one": {
+   "tried": 198,
+   "broken": 0,
+   "kinds": {}
+  },
+  "two": {
+   "tried": 11796,
+   "broken": 0,
+   "kinds": {}
+  },
+  "fewest": null,
+  "verdict": null,
+  "link": null
+ },
+ "opus2": {
+  "storms": 200000,
+  "stormsBroken": 0,
+  "first5000": 0,
+  "one": {
+   "tried": 201,
+   "broken": 0,
+   "kinds": {}
+  },
+  "two": {
+   "tried": 12150,
+   "broken": 0,
+   "kinds": {}
+  },
+  "fewest": null,
+  "verdict": null,
+  "link": null
+ }
+};
+
+
+const $ = (id) => document.getElementById(id);
+const ALL = [...DESIGNS, ...AI_DESIGNS];
+const LANES = { phone: 34, app: 112, bankA: 190, bankB: 268 };
+const SHOWN = 90, HEIGHT = 396, MOST = 12;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+let design = DESIGNS[0], faults = [], scene = 'normal', TOTAL = 0, extra = '', placed = [], run = null, map = null, head = 0, frame = 0, opener = null;
+
+/* Time to pixels. Quiet stretches are squeezed so a one-second wait does not fill the screen. */
+function timeMap(r, room) {
+  const ts = new Set([0, r.end + 40]);
+  for (const m of r.messages.slice(0, SHOWN)) { ts.add(m.sent); for (const a of m.arrivals) ts.add(a.t); if (m.due) ts.add(m.due); }
+  for (const d of r.disk) { ts.add(d.from); ts.add(d.t); }
+  for (const o of r.outages) { ts.add(o.from); if (o.to) ts.add(o.to); }
+  const t = [...ts].sort((a, b) => a - b), x = [0], gaps = [];
+  for (let i = 1; i < t.length; i++) {
+    const g = t[i] - t[i - 1], w = g <= 80 ? g * 2.3 : 184 + Math.min(60, (g - 80) / 10);
+    x.push(x[i - 1] + w);
+    if (g > 180) gaps.push(i);
+  }
+  const pad = 14, fit = (room - pad * 2) / x[x.length - 1], k = fit >= .72 ? fit : 1; // squeeze a little if that shows it all
+  const px = x.map((v) => pad + v * k);
+  const between = (from, to, v) => {
+    if (v <= from[0]) return to[0];
+    for (let i = 1; i < from.length; i++) if (v <= from[i]) return to[i - 1] + ((v - from[i - 1]) / (from[i] - from[i - 1])) * (to[i] - to[i - 1]);
+    return to[to.length - 1];
+  };
+  return {
+    x: (v) => between(t, px, v), t: (v) => Math.round(between(px, t, v)), width: px[px.length - 1] + pad, end: t[t.length - 1],
+    gaps: gaps.map((i) => ({ x: (px[i] + px[i - 1]) / 2, ms: t[i] - t[i - 1] })),
+  };
+}
+
+function wire(m) {
+  const x1 = map.x(m.sent), y1 = LANES[m.from], y2 = LANES[m.to], down = y2 > y1 ? 1 : -1;
+  const hurt = faults.some((f) => f.m === m.m) || m.arrivals.some((a) => !a.heard);
+  const lines = [], marks = [], own = m.from === m.to;
+  const natural = m.sent + RULES.net;
+  if (m.from === m.to) {
+    // a note the server sends itself: a small arch below its own line
+    for (const t of m.arrivals.map((a) => a.t)) lines.push(`M${x1} ${y1}Q${(x1 + map.x(t)) / 2} ${y1 + 44} ${map.x(t)} ${y1}`);
+    for (const a of m.arrivals) if (!a.heard) marks.push([map.x(a.t), y1]);
+  } else if (m.lost) {
+    const x2 = x1 + (map.x(m.due) - x1) * .4, y = y1 + (y2 - y1) * .4; // never on another server's line
+    lines.push(`M${x1} ${y1}L${x2} ${y}`);
+    marks.push([x2, y]);
+  }
+  if (m.from !== m.to) m.arrivals.forEach((a, i) => {
+    const xe = map.x(a.t);
+    if (a.t <= natural) lines.push(`M${x1} ${y1}L${xe} ${y2}`);
+    else {
+      // a late or second copy: travels normally, waits just short of the server, then lands
+      const xm = map.x(natural), ym = y2 - down * (i ? 20 : 14);
+      lines.push(`M${x1} ${y1}L${xm} ${ym}L${xe - 8} ${ym}L${xe} ${y2}`);
+    }
+    if (!a.heard) marks.push([xe, y2 - down * 3]);
+  });
+  const d = lines.join(''), name = messageName(m), wide = name.length * 7;
+  let along = .3, mid, ty;
+  do { // slide the label along its line until it is clear of the others
+    mid = x1 + (map.x(natural) - x1) * along + 5; ty = own ? y1 + 37 : y1 + (y2 - y1) * along + (down > 0 ? 3 : 7);
+    along += .17;
+  } while (along < .95 && placed.some((p) => Math.abs(p.y - ty) < 14 && mid < p.x + p.w && p.x < mid + wide));
+  placed.push({ x: mid, y: ty, w: wide });
+  const fate = m.lost ? 'lost' : m.arrivals.some((a) => !a.heard) ? 'not heard' : m.arrivals.length > 1 ? 'arrived twice' : 'arrived';
+  return `<g class="msg${m.reply ? ' reply' : ''}${hurt ? ' hurt' : ''}${own ? ' own' : ''}" ${own ? '' : `tabindex="0" role="button" aria-haspopup="dialog"`} data-m="${m.m}" aria-label="${esc(`${messageName(m)}, from ${PLACES[m.from]} to ${PLACES[m.to]}, sent at ${m.sent} ms, ${fate}`)}">
+    <path class="hit" d="${d}"/><path class="wire" d="${d}"/><text x="${mid}" y="${ty}">${esc(name)}</text>
+    ${marks.map(([x, y]) => `<path class="x" d="M${x - 5} ${y - 5}l10 10m0 -10l-10 10"/>`).join('')}</g>`;
+}
+
+const totalAt = (t) => { let e = run.money[0]; for (const m of run.money) if (m.t <= t) e = m; return e; };
+
+function moneyBand() {
+  const mid = 334, scale = (v) => mid - Math.max(-40, Math.min(26, ((v - TOTAL) / RULES.amount) * 13));
+  const pts = run.money.map((m) => ({ t: m.t, v: m.a + m.b })), end = map.end;
+  let line = '', areas = '', labels = '';
+  pts.forEach((p, i) => {
+    const x1 = map.x(p.t), last = i === pts.length - 1, x2 = last ? map.width : map.x(pts[i + 1].t), y = scale(p.v);
+    line += `${i ? 'L' : 'M'}${x1} ${y}L${x2} ${y}`;
+    if (p.v !== TOTAL && x2 - x1 > .5) {
+      areas += `<rect class="${last ? 'wrong' : 'moving'}" x="${x1}" y="${Math.min(y, mid)}" width="${x2 - x1}" height="${Math.abs(y - mid)}"/>`;
+      const text = p.v < TOTAL ? `${rupees(TOTAL - p.v)} ${last ? 'missing' : 'on its way'}` : `${rupees(p.v - TOTAL)} too much`;
+      if (x2 - x1 > 90) labels += `<text class="band" x="${x1 + 6}" y="${p.v < TOTAL ? y + 13 : y - 5}">${text}</text>`;
+    }
+  });
+  return `${areas}<path class="right" d="M0 ${mid}H${map.width}"/><path class="money" d="${line}"/>${labels}`;
+}
+
+function draw() {
+  run = simulate(design, { faults, scene });
+  TOTAL = run.startA + RULES.start; placed = [];
+  const svg = $('svg'), room = $('scroll').clientWidth || 700;
+  map = timeMap(run, room);
+  svg.setAttribute('width', map.width); svg.setAttribute('height', HEIGHT); svg.setAttribute('viewBox', `0 0 ${map.width} ${HEIGHT}`);
+  let s = '';
+  for (const [name, y] of Object.entries(LANES)) {
+    s += `<path class="lane" d="M0 ${y}H${map.width}"/>`;
+    s += `<rect class="lane-hit" data-node="${name}" x="0" y="${y - 17}" width="${map.width}" height="34"/>`;
+  }
+  for (const g of map.gaps) s += `<text class="gap" text-anchor="middle" x="${g.x}" y="${HEIGHT - 4}">${g.ms} ms wait</text>`;
+  for (const o of run.outages) {
+    const y = LANES[o.node], x = map.x(o.from), x2 = o.to ? map.x(o.to) : map.width;
+    s += `<rect class="down" x="${x}" y="${y - 11}" width="${Math.max(3, x2 - x)}" height="22" rx="4"/><text class="tag bolt" x="${x + 4}" y="${y - 15}">${o.to ? 'crashed' : 'phone off'}</text>`;
+  }
+  for (const d of run.disk) {
+    const y = LANES[d.node], x = map.x(d.from);
+    s += `<rect class="write" x="${x}" y="${y - 4}" width="${Math.max(3, map.x(d.t) - x)}" height="8" rx="2"></rect>`;
+  }
+  s += run.messages.slice(0, SHOWN).map(wire).join('');
+  let was = run.money[0];
+  for (const m of run.money.slice(1)) {
+    for (const [k, n] of [['a', 'bankA'], ['b', 'bankB']]) if (m[k] !== was[k]) s += `<text class="tag" text-anchor="middle" x="${map.x(m.t)}" y="${LANES[n] + 21}">${m[k] > was[k] ? '+' : '−'}${rupees(Math.abs(m[k] - was[k]))}</text>`;
+    was = m;
+  }
+  s += moneyBand();
+  s += `<rect class="future" id="future" y="0" height="${HEIGHT}" x="0" width="0"/><path class="head" id="head" d=""/>`;
+  s += `<g class="ghost" id="ghost" visibility="hidden"><path d="M2 -13L-7 2H-1L-3 13L7 -3H1Z"/><text x="10" y="-6"></text></g>`;
+  svg.innerHTML = s;
+
+  $('faults').innerHTML = faults.map((f, i) => `<li>${esc(faultName(f, run))}<button type="button" data-i="${i}" aria-label="Remove: ${esc(faultName(f, run))}">×</button></li>`).join('');
+  $('clear').disabled = !faults.length;
+  $('scene').value = scene;
+  $('time').max = map.end;
+  history.replaceState(null, '', toLink(design.id, { faults, scene }));
+}
+
+function seek(t, follow) {
+  head = Math.max(0, Math.min(map.end, t));
+  const done = head >= map.end, x = map.x(head), now = totalAt(head), sum = now.a + now.b;
+  $('time').value = head;
+  $('clock').textContent = `${Math.round(head)} ms`;
+  $('head').setAttribute('d', done ? '' : `M${x} 8V352`);
+  $('future').setAttribute('x', x); $('future').setAttribute('width', done ? 0 : Math.max(0, map.width - x));
+  $('total').textContent = rupees(sum);
+  $('alice').textContent = rupees(now.a); $('bob').textContent = rupees(now.b);
+  const said = run.answeredAt !== null && run.answeredAt <= head, off = run.outages.some((o) => o.node === 'phone' && o.from <= head);
+  $('says').textContent = said ? (run.answer === 'PAID' ? 'Paid' : 'Failed') : off ? 'Off' : 'Waiting';
+  const settled = done && sum !== TOTAL;
+  $('total-note').textContent = sum === TOTAL ? 'in the two banks' : done ? (sum < TOTAL ? `in the two banks, ${rupees(TOTAL - sum)} short` : `in the two banks, ${rupees(sum - TOTAL)} too much`) : 'in the two banks, payment in progress';
+  document.querySelector('.sum').classList.toggle('bad', settled);
+  if (follow) {
+    const box = $('scroll'), left = x - box.clientWidth * .6;
+    if (left > box.scrollLeft || x < box.scrollLeft) box.scrollLeft = Math.max(0, left);
+  }
+  if (done) tell(); else { $('verdict').className = 'verdict'; $('verdict').innerHTML = ''; }
+}
+function tell() {
+  const [title, text] = verdictText(run);
+  $('verdict').className = `verdict${isBad(run) ? ' bad' : ''}`;
+  $('verdict').innerHTML = `<b>${esc(title)}</b> ${esc(text)}${extra ? ` ${esc(extra)}` : ''}`;
+}
+function stop() { cancelAnimationFrame(frame); frame = 0; $('play').textContent = 'Play'; }
+function play(from = 0) {
+  stop();
+  if (calm) return seek(map.end, true);
+  // steady speed on screen, not in time, so squeezed waits pass quickly
+  const x0 = map.x(from), distance = map.width - x0, length = Math.max(700, Math.min(9000, distance * 3.2)), began = performance.now();
+  $('play').textContent = 'Pause';
+  const tick = (now) => {
+    const k = Math.min(1, (now - began) / length);
+    seek(k === 1 ? map.end : map.t(x0 + distance * k), true);
+    if (k < 1) frame = requestAnimationFrame(tick); else stop();
+  };
+  frame = requestAnimationFrame(tick);
+}
+function update({ from = 0, focus = '' } = {}) {
+  closeMenu(); extra = ''; draw(); play(from);
+  const el = focus && (document.querySelector(focus) || $('break'));
+  if (el) el.focus({ preventScroll: true });
+}
+function addFault(f, from, focus) {
+  // a new fault replaces one it contradicts: lost beats late, and a phone can only go off once
+  const rest = faults.filter((g) => !(f.m && g.m === f.m && (g.type === f.type || f.type === 'drop' || g.type === 'drop')) && !(f.node === 'phone' && g.node === 'phone'));
+  if (rest.length >= MOST) { stop(); closeMenu(); seek(map.end, true); extra = `${MOST} faults is the most. Remove one to add another.`; return tell(); }
+  faults = [...rest, f];
+  update({ from: Math.max(0, from - 30), focus });
+}
+
+/* Message menu */
+function openMenu(g) {
+  stop(); closeMenu();
+  const m = run.messages[+g.dataset.m - 1], menu = $('menu'), box = g.querySelector('.wire').getBoundingClientRect();
+  opener = m.m; g.classList.add('open');
+  const own = faults.some((f) => f.m === m.m);
+  menu.innerHTML = `<p>${esc(messageName(m))}, to ${esc(PLACES[m.to])}</p><button type="button" data-do="drop">Lose it</button><button type="button" data-do="dup">Deliver it twice</button><button type="button" data-do="delay">Deliver it 1.5 s late</button>${own ? '<button type="button" data-do="undo">Leave it alone</button>' : ''}`;
+  menu.hidden = false;
+  const left = Math.min(Math.max(8, box.left + Math.min(box.width, 90) / 2), document.documentElement.clientWidth - menu.offsetWidth - 8);
+  menu.style.left = `${left + scrollX}px`; const under = box.bottom + 8 + menu.offsetHeight <= innerHeight - 8;
+  menu.style.top = `${scrollY + (under ? box.bottom + 8 : Math.max(8, box.top - menu.offsetHeight - 8))}px`;
+  menu.querySelector('button').focus({ preventScroll: true });
+}
+function closeMenu(back) {
+  if ($('menu').hidden) return;
+  $('menu').hidden = true;
+  const g = document.querySelector(`.msg[data-m="${opener}"]`);
+  if (g) { g.classList.remove('open'); if (back) g.focus(); }
+}
+$('menu').addEventListener('click', (e) => {
+  const what = e.target.dataset.do, m = run.messages[opener - 1], focus = `.msg[data-m="${opener}"]`;
+  if (!what) return;
+  if (what === 'undo') { faults = faults.filter((f) => f.m !== m.m); return update({ from: Math.max(0, m.sent - 30), focus }); }
+  addFault(what === 'drop' ? { type: 'drop', m: m.m } : what === 'dup' ? { type: 'dup', m: m.m, d: 300 } : { type: 'delay', m: m.m, d: 1500 }, m.sent, focus);
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(true); });
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#menu, .msg')) closeMenu(); });
+
+/* Timeline */
+const timeUnder = (e) => Math.max(1, map.t(e.clientX - $('svg').getBoundingClientRect().left));
+$('svg').addEventListener('click', (e) => {
+  const g = e.target.closest('.msg'), lane = e.target.closest('.lane-hit');
+  if (g && !g.classList.contains('own')) openMenu(g);
+  else if (lane) { const at = timeUnder(e); addFault({ type: 'crash', node: lane.dataset.node, at }, at); }
+});
+$('svg').addEventListener('keydown', (e) => {
+  const g = e.target.closest('.msg');
+  if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openMenu(g); }
+});
+$('svg').addEventListener('pointermove', (e) => {
+  const lane = e.target.closest && e.target.closest('.lane-hit'), ghost = $('ghost');
+  if (!ghost) return;
+  if (!lane || e.pointerType === 'touch') return ghost.setAttribute('visibility', 'hidden');
+  const x = e.clientX - $('svg').getBoundingClientRect().left;
+  ghost.setAttribute('visibility', 'visible');
+  ghost.setAttribute('transform', `translate(${x} ${LANES[lane.dataset.node]})`);
+  ghost.lastElementChild.textContent = lane.dataset.node === 'phone' ? 'Switch off' : 'Crash';
+  ghost.lastElementChild.setAttribute('x', x > map.width - 70 ? -68 : 10);
+});
+$('svg').addEventListener('pointerleave', () => $('ghost') && $('ghost').setAttribute('visibility', 'hidden'));
+$('lanes').innerHTML = Object.entries(LANES).map(([n, y]) => `<div style="top:${y}px"><b>${PLACES[n]}</b><button type="button" data-node="${n}">${n === 'phone' ? 'Switch off' : 'Crash'}</button></div>`).join('') + '<div style="top:334px"><b>Money in both banks</b></div>';
+$('lanes').addEventListener('click', (e) => {
+  const node = e.target.dataset.node;
+  if (node) { const at = Math.max(1, Math.round(head)); addFault({ type: 'crash', node, at }, at); }
+});
+for (const n of SERVERS) document.querySelector(`#lanes [data-node="${n}"]`).title = 'Crashes this server at the current time on the slider';
+
+/* Controls */
+$('play').addEventListener('click', () => (frame ? stop() : play(head >= map.end ? 0 : head)));
+$('time').addEventListener('input', (e) => { stop(); seek(+e.target.value, true); });
+$('clear').addEventListener('click', () => { faults = []; update(); });
+$('scene').addEventListener('change', (e) => { scene = e.target.value; update(); });
+$('faults').addEventListener('click', (e) => { if (e.target.dataset.i) { const i = +e.target.dataset.i; faults = faults.filter((_, j) => j !== i); update({ focus: `#faults [data-i="${Math.min(i, faults.length - 1)}"]` }); } });
+$('share').addEventListener('click', async () => {
+  let done = 'Copied';
+  try { await navigator.clipboard.writeText(location.href); } catch { done = 'Copy it from the address bar'; }
+  $('share').textContent = done;
+  setTimeout(() => { $('share').textContent = 'Copy link'; }, 2000);
+});
+$('break').addEventListener('click', () => {
+  stop();
+  const b = $('break'), target = design;
+  b.disabled = true; b.textContent = 'Searching…';
+  setTimeout(() => {
+    b.disabled = false; b.textContent = 'Break it for me';
+    if (target !== design) return;
+    const found = findBreak(target);
+    if (found) { faults = found.faults; scene = found.scene; return update({ focus: '#break' }); }
+    let tried = 0;
+    for (const depth of [1, 2]) for (const _ of everyRun(target, depth)) tried++;
+    update({ focus: '#break' }); stop();
+    faults = []; scene = 'normal'; draw(); seek(map.end, true);
+    extra = `I tried ${tried.toLocaleString('en-IN')} runs with one or two faults and could not break it. Your turn.`;
+    tell();
+  }, 30);
+});
+
+/* Designs, code and scores */
+const fewest = (d) => {
+  const r = RESULTS[d.id];
+  if (!r) return '';
+  if (r.fewest === 0) return 'Breaks with no fault at all';
+  return r.fewest === null ? 'Not broken yet' : `Breaks with ${r.fewest} fault${r.fewest === 1 ? '' : 's'}`;
+};
+const pick = (d) => `<button type="button" data-id="${d.id}" aria-pressed="false"><b>${esc(d.name)}</b><span>${fewest(d)}</span></button>`;
+const flawed = DESIGNS.filter((d) => d.flaw), sound = DESIGNS.filter((d) => !d.flaw);
+$('designs').innerHTML = `<h3>Built around a mistake</h3>${flawed.map(pick).join('')}<h3>Sound</h3>${sound.map(pick).join('')}<h3>Written by AI, unedited</h3>${AI_DESIGNS.map(pick).join('')}`;
+$('designs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { choose(b.dataset.id); faults = []; update(); } });
+function paint(source) {
+  return esc(source).split('\n').map((l) => {
+    const at = l.search(/(^|\s)\/\//);
+    const code = at < 0 ? l : l.slice(0, at), note = at < 0 ? '' : `<i>${l.slice(at)}</i>`;
+    return code.replace(/\byield\b\*?/g, '<b>$&</b>') + note;
+  }).join('\n');
+}
+function choose(id) {
+  design = ALL.find((d) => d.id === id) || DESIGNS[0];
+  for (const b of $('designs').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.id === design.id));
+  const on = $('designs').querySelector('[aria-pressed="true"]'), row = $('designs');
+  if (row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - row.offsetLeft - 20;
+  $('code-title').textContent = design.name;
+  $('code-idea').textContent = [design.idea, design.flaw].filter(Boolean).join(' ');
+  $('source').innerHTML = paint(design.source || sourceOf(design));
+}
+const share = (broken, tried) => {
+  if (!broken) return `<td class="zero">0<small>of ${tried.toLocaleString('en-IN')}</small></td>`;
+  const p = (100 * broken) / tried;
+  return `<td>${p < .1 ? p.toFixed(2) : p.toFixed(1)}%<small>of ${tried.toLocaleString('en-IN')}</small></td>`;
+};
+$('rows').innerHTML = ALL.filter((d) => RESULTS[d.id]).map((d) => {
+  const r = RESULTS[d.id];
+  return `<tr><th scope="row">${esc(d.name)}</th>${share(r.one.broken, r.one.tried)}${share(r.two.broken, r.two.tried)}${share(r.stormsBroken, r.storms)}</tr>`;
+}).join('');
+$('ai-note').innerHTML = AI_NOTE;
+
+let wide = 0;
+new ResizeObserver(() => { const w = $('scroll').clientWidth; if (wide && Math.abs(w - wide) > 4) { const was = map.end, at = head; stop(); closeMenu(); draw(); seek(at >= was ? map.end : at, true); } wide = w; }).observe($('scroll'));
+addEventListener('hashchange', () => { load(); update(); });
+function load() { const l = fromLink(location.hash); choose(l.design); faults = l.faults; scene = l.scene; }
+load(); update();
+
+</script>
+</body>
+</html>
